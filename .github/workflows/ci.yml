@@ -57,3 +57,13 @@ jobs:
           git diff --exit-code build/ \
             || { echo "::error::product bundle is stale — run keelspec build"; exit 1; }
           keelspec validate
+
+      # Asks a different version of the library the same question, which is the
+      # only way self-hosting can notice a break: a schema change and the tree
+      # that satisfies it land in the same commit, so this repository's gate
+      # always agrees with this repository's engine. One Python is enough — the
+      # answer cannot differ by interpreter, and this is the one step that talks
+      # to the network.
+      - name: Released codes still mean what they meant
+        if: matrix.python == '3.12'
+        run: python scripts/check_code_stability.py
