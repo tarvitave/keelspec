@@ -131,6 +131,33 @@ class Product:
             rec["kind"] = "agent"
         return rec
 
+    # ── the line: features in flight and what became of them ────────────────
+    def line(self) -> dict:
+        from . import line as _line
+        from .metrics import load_runs
+        ledger = _line.load(self.root)
+        rows = []
+        for run in reversed(load_runs(self.root)[-200:]):
+            change = run.get("change") or {}
+            approval = run.get("approval") or {}
+            rows.append({
+                "run": run.get("_id"), "feature": run.get("feature"),
+                "status": run.get("status"), "tier": (run.get("risk") or {}).get("tier", ""),
+                "builder": (run.get("builder") or {}).get("name", "keelspec"),
+                "route": approval.get("route", ""),
+                "reasons": approval.get("reasons") or [],
+                "approver": (approval.get("approver") or {}).get("reasoning", ""),
+                "files": len(change.get("files") or {}),
+                "lines": int(change.get("added", 0)) + int(change.get("removed", 0)),
+                "escalations": [e.get("rule") for e in
+                                (change.get("review") or {}).get("escalations") or []],
+                "checks": [{"kind": c.get("kind"), "ok": c.get("ok")}
+                           for c in (run.get("checks") or {}).get("results") or []],
+                "artifacts": len((run.get("checks") or {}).get("artifacts") or []),
+                "started_at": run.get("started_at", "")})
+        return {"ledger": ledger.get("features", {}),
+                "awaiting_review": _line.awaiting_review(ledger), "runs": rows}
+
     # ── approvals ────────────────────────────────────────────────────────────
     def approvals(self) -> dict:
         from .runtime import approvals
@@ -230,6 +257,8 @@ def make_handler(product: Product, token: str, hosts: set[str] | None, can_decid
                     return self._json(product.workflows())
                 if path == "/api/runs":
                     return self._json(product.runs())
+                if path == "/api/line":
+                    return self._json(product.line())
                 if path.startswith("/api/runs/"):
                     return self._json(product.run(path.rsplit("/", 1)[1]))
                 if path == "/api/approvals":

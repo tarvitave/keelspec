@@ -16,6 +16,7 @@ keelspec ui --host 0.0.0.0     # a shared, read-only view on a trusted network
 |---|---|
 | Overview | what the gate says now (the same check as CI), approvals waiting, runs, agents |
 | Approvals | every pending request: run, agent or workflow, step, operation, the policies that asked for a person, who may approve. Approve or Reject, signed with your name. Recently decided requests below. |
+| Line | the ledger `keelspec line` keeps, and every orchestrator run: status, tier, who must approve it (AI approver or a person, with the reasons), change size, escalation rules hit, checks and kept artifacts |
 | Workflows | each workflow as declared, step by step, with its routes. Steps that move money are marked red, with the reason. |
 | Runs | every workflow run and agent run on this machine, newest first. A workflow run shows its route on the diagram, its steps, and each agent run inside it with every policy decision. |
 | Inventory | the agent inventory, the same rows as `keelspec inventory` |

@@ -236,6 +236,45 @@
     });
   }
 
+  /* ── the line ─────────────────────────────────────────────────────────── */
+  function line() {
+    return api("/api/line").then(function (d) {
+      var ids = Object.keys(d.ledger).sort();
+      var board = ids.map(function (f) {
+        var e = d.ledger[f], status = e.status || "";
+        var who = status === "proposed" ? (e.approval === "ai" ? "AI-approved" : "needs review") : "";
+        return el("tr", {}, [el("td", {}, [el("strong", { text: f })]),
+          el("td", {}, [pill(status)]), el("td", { text: who }),
+          el("td", { text: e.tier || "" }),
+          el("td", {}, e.branch ? [el("code", { text: e.branch })] : []),
+          el("td", { class: "muted", text: e.note || "" })]);
+      });
+      var rows = d.runs.map(function (r) {
+        var route = r.route === "ai" ? pill("approved") : r.route === "human" ? pill("pending") : "";
+        var why = r.route === "ai" ? "AI approver: " + r.approver : (r.reasons || []).join("; ");
+        var checks = (r.checks || []).map(function (c) { return c.kind + (c.ok ? " ✓" : " ✗"); });
+        return el("tr", {}, [el("td", {}, [el("code", { text: r.run })]),
+          el("td", {}, [pill(r.status)]), el("td", { text: r.tier }),
+          el("td", {}, [route, el("div", { class: "muted", text: why })]),
+          el("td", { text: r.files ? r.files + " file(s), " + r.lines + " line(s)" : "" }),
+          el("td", { text: (r.escalations || []).join(", ") }),
+          el("td", { text: checks.join(" ") + (r.artifacts ? " · " + r.artifacts + " artifact(s)" : "") })]);
+      });
+      show([el("h1", { text: "The line" }),
+        el("p", { class: "lede", text: "Features in flight, from the ledger keelspec line keeps, " +
+          "and every orchestrator run with who must approve it. A change goes to the AI " +
+          "approver only when the change review finds it low risk; anything else waits for a person." }),
+        d.awaiting_review.length ? note(d.awaiting_review.length + " proposal(s) waiting for a person: " +
+          d.awaiting_review.join(", "), "warn") : null,
+        el("h2", { text: "Ledger" }),
+        board.length ? table(["feature", "status", "approval", "tier", "branch", "note"], board)
+          : note("No ledger yet. keelspec line FEAT-a FEAT-b runs several features at once."),
+        el("h2", { text: "Runs" }),
+        rows.length ? table(["run", "status", "tier", "approval", "change", "escalations", "checks"], rows)
+          : note("No orchestrator runs yet. keelspec orchestrate FEAT-x makes one.")]);
+    });
+  }
+
   /* ── runs ─────────────────────────────────────────────────────────────── */
   function runs() {
     return api("/api/runs").then(function (d) {
@@ -362,6 +401,7 @@
       a.classList.toggle("on", a.getAttribute("data-tab") === tab);
     });
     var go = { overview: overview, approvals: approvals, inventory: inventory, evidence: evidence,
+      line: line,
       workflows: function () { return workflows(arg); },
       runs: function () { return arg ? runDetail(arg) : runs(); } }[tab] || overview;
     go().catch(function (e) { show([note("Could not load this page: " + e.message, "bad")]); });

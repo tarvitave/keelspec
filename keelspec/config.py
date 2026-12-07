@@ -77,6 +77,40 @@ class RiskTier(BaseModel):
     # At least one critic must come from a different model vendor than the builder.
     # "Devin cannot credibly check Devin", as a rule rather than a note on the run.
     independent_critic: bool = False
+    # Let the AI approver sign off a proposed change at this tier, in place of a
+    # person, when the deterministic change review finds it low risk: no escalation
+    # rule hit, under the diff-size limit, every critic answered and none refuted.
+    # The agent can only say no on top of that; it cannot widen what qualifies.
+    ai_approval: bool = False
+
+
+class EscalationRule(BaseModel):
+    """Paths whose change always goes to a person, whatever the tier says.
+
+    Matched against the files the change actually touched, read from git: ``*``
+    stays within one directory, ``**`` crosses them (``src/auth/**``).
+    """
+
+    name: str
+    paths: list[str]
+    reason: str = ""
+
+
+class Checks(BaseModel):
+    """Commands the line runs against a change, in the builder's worktree.
+
+    ``fast`` runs after every edit (built-in builder) or every step (external
+    builders) and its output goes back to the builder. ``full`` runs before Verify,
+    as a lens: a change whose checks fail is refuted, so the builder cannot finish
+    while they fail. ``e2e`` runs the app; its output and any files matching
+    ``artifacts`` (screenshots, traces) are kept with the run as evidence.
+    """
+
+    fast: str | None = None
+    full: str | None = None
+    e2e: str | None = None
+    artifacts: list[str] = Field(default_factory=list)
+    timeout: int = 900
 
 
 class Delivery(BaseModel):
@@ -91,6 +125,17 @@ class Delivery(BaseModel):
 
     risk_factors: dict[str, dict[str, int]] = Field(default_factory=dict)
     tiers: list[RiskTier] = Field(default_factory=list)
+    # Change review: what a proposed diff may touch before a person must look,
+    # whatever its tier. Added to the built-in rules (dependency manifests,
+    # migrations, infrastructure, agent configuration) unless defaults are off.
+    escalate: list[EscalationRule] = Field(default_factory=list)
+    escalate_defaults: bool = True
+    # Lines added plus removed above which a change always goes to a person.
+    max_diff_lines: int = 300
+    # Proposals a person can review at once. `keelspec line` holds new work when
+    # this many are waiting for review or running.
+    review_capacity: int | None = None
+    checks: Checks | None = None
 
     @field_validator("risk_factors", mode="before")
     @classmethod

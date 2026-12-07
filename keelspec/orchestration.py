@@ -17,7 +17,9 @@ The design principles are the spec's, and they are load-bearing:
      critics is real; the builder never grades its own work.
   6. Feed the graph. Stations read the validated bundle, so they know impact first.
 
-Nothing here can merge anything. The orchestrator's terminal state is a report.
+Nothing here can merge anything. The orchestrator's terminal state is a report;
+for a low-risk tier that report may carry the AI approver's sign-off (see
+``keelspec.approval``), and merging is still left to your CI.
 """
 from __future__ import annotations
 
@@ -72,6 +74,10 @@ ROSTER: tuple[Station, ...] = (
             "claude-opus-5", "high"),
     Station("ST-07", "Assemble", "one gated PR", MACHINE),
     Station("ST-08", "CI gates", "the judge", MACHINE),
+    # Only for a tier with ai_approval, and only after the deterministic change
+    # review has found the change low risk. It can refuse; it cannot widen.
+    Station("ST-08b", "Approve", "AI approver, low-risk changes only", AGENT,
+            "claude-opus-5", "high"),
     Station("ST-09", "Human merge", "a person decides", HUMAN),
     Station("ST-10", "Production", "the oracle", MACHINE),
 )
@@ -219,6 +225,18 @@ TRIAGE_SCHEMA = {
 }
 
 
+APPROVAL_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "approve": {"type": "boolean"},
+        "reasoning": {"type": "string"},
+        "concerns": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["approve", "reasoning"],
+    "additionalProperties": False,
+}
+
+
 @dataclasses.dataclass
 class Verdict:
     lens: str
@@ -289,6 +307,12 @@ class RunReport:
     # Tokens (and any vendor-reported cost) per model call, for cost metrics.
     # Counts only: no prompts, no responses.
     usage: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    # The change as read from git (files, blobs, line counts), the deterministic
+    # review of it, who approved it (route "ai" or "human", and why), and the
+    # project's checks with any e2e artifacts kept.
+    change: dict[str, Any] = dataclasses.field(default_factory=dict)
+    approval: dict[str, Any] = dataclasses.field(default_factory=dict)
+    checks: dict[str, Any] = dataclasses.field(default_factory=dict)
 
     @property
     def blocking(self) -> list[Verdict]:
@@ -321,6 +345,9 @@ class RunReport:
             out["builder"] = self.builder
         if self.usage:
             out["usage"] = self.usage
+        for key in ("change", "approval", "checks"):
+            if getattr(self, key):
+                out[key] = getattr(self, key)
         return out
 
     def render(self) -> str:
@@ -454,7 +481,8 @@ class StubRunner:
 
     def __init__(self, verdicts: dict[str, dict] | None = None,
                  questions: list[dict] | None = None,
-                 triage: dict | None = None):
+                 triage: dict | None = None, approve: bool = False):
+        self._approve = approve
         self._verdicts = verdicts or {}
         self._questions = questions or []
         self._triage = triage or {"cause": "implementation",
@@ -485,6 +513,10 @@ class StubRunner:
             })
         if schema is TRIAGE_SCHEMA:
             return dict(self._triage)
+        if schema is APPROVAL_SCHEMA:
+            # Never approves unless a test says so: a stub has read nothing.
+            return {"approve": self._approve, "reasoning": "stub approver",
+                    "concerns": []}
         return {"text": "(stub)"}
 
 

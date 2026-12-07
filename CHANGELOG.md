@@ -26,6 +26,36 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ### Added
 
+- **AI approval of low-risk changes.** A risk tier with `ai_approval: true` lets
+  the AI approver (new station ST-08b) sign off a proposed change, but only after a
+  deterministic change review and eligibility check pass: every critic answered and
+  none refuted, every check passed, no open question, no escalation rule hit, and
+  under `max_diff_lines`. The agent can only refuse on top of that. The run records
+  `change` (files, blob ids, line counts, the review) and `approval` (route `ai` or
+  `human`, with every reason). Off by default; KeelSpec still merges nothing.
+- **Change review with escalation rules.** Built-in rules for dependency manifests,
+  migrations, infrastructure, agent configuration, credentials and CI, plus
+  `delivery.escalate` for your own paths. A hit sends the change to a person
+  whatever its tier says.
+- **`keelspec merge-check`.** For CI: exits 0 only if the pull request is exactly
+  the AI-approved change (same files, same blobs), still passes the change review,
+  and its feature's tier at `HEAD` still allows AI approval. Pair it with auto-merge
+  and GitHub's merge queue.
+- **`orchestrate --branch` and `--isolate`.** `--branch` commits a proposed change
+  and its run record to `keelspec/<id>` without a checkout. `--isolate` runs the
+  built-in builder in a worktree, like an external one.
+- **`delivery.checks`.** `fast` runs after every edit and goes back to the builder;
+  `full` and `e2e` join Verify as lenses, so a builder cannot finish while checks
+  fail; `e2e` artifacts (screenshots, traces) are kept with the run, hashed.
+- **`keelspec line`.** Several features at once, each in its own worktree, with a
+  ledger at `.keelspec/ledger.json` and a WIP limit tied to
+  `delivery.review_capacity`. `keelspec ui` has a new Line tab.
+- **`keelspec kaizen`.** Writes `.keelspec/kaizen.md`: what the line keeps getting
+  wrong and where to change it, with a section for the changes you made that
+  regeneration keeps.
+- **A Claude Code plugin** (`packaging/claude-code-plugin`, marketplace at the repo
+  root): validate-on-edit hook, the MCP server, and two skills.
+
 - **`keelspec ui`: a local web page** for approvers and auditors. It has an
   approvals inbox with Approve and Reject, workflow diagrams with the money steps
   marked, run history with the policy decisions inside each run, the agent

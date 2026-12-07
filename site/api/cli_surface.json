@@ -39,6 +39,26 @@
       ],
       "help": "the agent inventory: owners, risk tiers, money operations and their guards, scenarios"
     },
+    "kaizen": {
+      "flags": [
+        "--last"
+      ],
+      "help": "write .keelspec/kaizen.md: what the line keeps getting wrong, and where to change it"
+    },
+    "line": {
+      "flags": [
+        "--branch",
+        "--builder",
+        "--by",
+        "--cross-provider",
+        "--dry-run",
+        "--json",
+        "--parallel",
+        "--reviewed",
+        "--status"
+      ],
+      "help": "run several features down the line at once, each in its own worktree, with a ledger; with no ids, show the ledger"
+    },
     "lsp": {
       "flags": [],
       "help": "run the language server on stdio (needs keelspec[lsp])"
@@ -47,12 +67,22 @@
       "flags": [],
       "help": "serve the product graph over MCP on stdio (needs keelspec[mcp])"
     },
+    "merge-check": {
+      "flags": [
+        "--base",
+        "--json",
+        "--run"
+      ],
+      "help": "exit 0 if the pull request at HEAD is an AI-approved, low-risk change that may merge without a person's review"
+    },
     "orchestrate": {
       "flags": [
         "--approve",
+        "--branch",
         "--builder",
         "--cross-provider",
         "--dry-run",
+        "--isolate",
         "--max-repair",
         "--no-clean",
         "--output",
