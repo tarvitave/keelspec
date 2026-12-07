@@ -6,6 +6,10 @@ project's own checks inside the loop, a change review that reads the diff, appro
 by an agent for low-risk work, a merge path through CI, and a log of what the line
 keeps getting wrong.
 
+To see it without an API key: `python examples/factory-demo/run_demo.py`. It runs
+three features through the real code with scripted models, in about a minute. The
+walkthrough is at [keelspec.com/factory.html](https://keelspec.com/factory.html).
+
 ## The rule this page changes, and the one it keeps
 
 Before 1.1, every proposed change waited for a person. That is still the default,

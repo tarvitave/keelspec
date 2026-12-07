@@ -392,3 +392,17 @@ def test_the_hook_feeds_gate_findings_back_only_for_spec_edits(repo):
     bad = hook(spec)
     assert bad.returncode == 2 and "PAC-010" in bad.stderr
     assert hook(repo / "src" / "app.py").returncode == 0      # not a spec: silent
+
+
+def test_the_offline_demo_runs_end_to_end():
+    """The /factory page shows this demo's output; keep the demo working."""
+    import os
+    demo = PLUGIN.parent.parent / "examples" / "factory-demo" / "run_demo.py"
+    env = {**os.environ, "PYTHONPATH": str(PLUGIN.parent.parent)}
+    out = subprocess.run([sys.executable, str(demo)], capture_output=True, text=True,
+                         encoding="utf-8", env=env, timeout=300)
+    assert out.returncode == 0, out.stdout[-2000:] + out.stderr[-2000:]
+    assert "FEAT-copy-fix     proposed (AI-approved)" in out.stdout
+    assert "escalation rule 'payments'" in out.stdout + out.stderr
+    assert "may merge without a person's review" in out.stdout
+    assert "file(s) changed after approval: src/receipts.py" in out.stdout
