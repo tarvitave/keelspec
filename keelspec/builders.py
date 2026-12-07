@@ -32,6 +32,7 @@ import pathlib
 import shutil
 import subprocess
 import tempfile
+import threading
 from typing import Any
 
 from .orchestration import CLEAN_SCHEMA, Station
@@ -65,6 +66,11 @@ The task:
 DEVELOP_EXAMPLE = '{"diff_summary": "what you changed and why", "self_notes": "anything a reviewer should know"}'
 CLEAN_EXAMPLE = ('{"simplifications": ["..."], "behaviour_preserved": true, '
                  '"notes": "say false if any simplification could change behaviour"}')
+
+
+# `keelspec line` runs several builders at once. Adding and removing worktrees edits
+# shared metadata under .git/worktrees, so those two operations take turns.
+_WORKTREE_LOCK = threading.Lock()
 
 
 class BuilderError(RuntimeError):
@@ -150,7 +156,8 @@ class Worktree:
         self.prefix = "" if self.prefix == "." else self.prefix.rstrip("/") + "/"
         self.base_commit = _git(self.top, "rev-parse", "HEAD").strip()
         self.dir = pathlib.Path(tempfile.mkdtemp(prefix="keelspec-build-"))
-        _git(self.top, "worktree", "add", "--detach", str(self.dir), self.base_commit)
+        with _WORKTREE_LOCK:
+            _git(self.top, "worktree", "add", "--detach", str(self.dir), self.base_commit)
         self.base_tree = self.tree = self.previous = self._snapshot()
 
     @property
@@ -197,7 +204,8 @@ class Worktree:
         return self.diff(self.base_tree, self.tree)
 
     def remove(self) -> None:
-        _git(self.top, "worktree", "remove", "--force", str(self.dir), check=False)
+        with _WORKTREE_LOCK:
+            _git(self.top, "worktree", "remove", "--force", str(self.dir), check=False)
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
@@ -223,6 +231,9 @@ class ExternalBuilder:
         self.worktree: Worktree | None = None
         self.version = ""
         self.steps: list[dict] = []
+        # Called after every accepted step with no arguments; returns text for the
+        # reviewers (the project's fast check), or "".
+        self.after_step: Any = None
 
     # ── what a subclass provides ─────────────────────────────────────────────
     def executable(self) -> list[str]:
@@ -289,6 +300,9 @@ class ExternalBuilder:
         change = wt.step(self.protected)          # raises, after rolling back, on a violation
         self.steps.append({"station": station.id, "files": change.files, "usage": usage})
         tagged = {"model": self.name, **usage}     # lifted onto the run's usage by _step
+        checked = self.after_step() if self.after_step and change.files else ""
+        if checked:
+            self.steps[-1]["fast_check"] = checked.splitlines()[0]
 
         if cleaning:
             preserved = claim.get("behaviour_preserved") is True
@@ -315,8 +329,24 @@ class ExternalBuilder:
             notes += f"; the builder's own summary (a claim, not evidence): {claim['diff_summary']}"
         if claim.get("self_notes"):
             notes += f"; builder notes: {claim['self_notes']}"
+        if checked:
+            notes += "\n" + checked
         return {"files_changed": change.files, "diff_summary": summary, "self_notes": notes,
                 "_usage": tagged}
+
+    @property
+    def workdir(self) -> pathlib.Path | None:
+        """Where the change lives while the line judges it."""
+        return self.worktree.project_dir if self.worktree else None
+
+    def measure(self) -> tuple[dict | None, str]:
+        """The change so far, read from git, and its patch. (None, "") if none."""
+        wt = self.worktree
+        if wt is None or wt.tree == wt.base_tree:
+            return None, ""
+        from .approval import measure
+        change = measure(wt.dir, wt.base_commit, wt.base_tree, wt.tree, wt.prefix)
+        return change, wt.total().patch
 
     def finish(self, report: Any, *, write: bool = False,
                patch_path: pathlib.Path | None = None) -> list[str]:
@@ -350,6 +380,48 @@ class ExternalBuilder:
             wt.remove()
             self.worktree = None
         return notes
+
+
+class KeelSpecBuilder(ExternalBuilder):
+    """The built-in Develop station, run in a throwaway worktree like an external one.
+
+    Its own tools are already confined to one root; here that root is a worktree, so
+    the change can be measured from git, checked, approved and put on a branch the
+    same way as any other builder's -- and several can run at once.
+    """
+
+    name = "keelspec"
+    vendor = "anthropic"
+
+    def __init__(self, root: str | pathlib.Path = ".", *, fallback: Any,
+                 coding_runner: Any = None, **kw):
+        super().__init__(root, fallback=fallback, **kw)
+        self._coding_runner = coding_runner
+        self._station: Station | None = None
+        self._schema: dict | None = None
+
+    def executable(self) -> list[str]:
+        return ["keelspec"]
+
+    def probe_version(self) -> str:
+        from . import __version__
+        return __version__
+
+    def run(self, station: Station, prompt: str, schema: dict | None = None) -> dict:
+        self._station, self._schema = station, schema
+        return super().run(station, prompt, schema)
+
+    def invoke(self, prompt: str, cwd: pathlib.Path) -> tuple[str, dict]:
+        if self._coding_runner is not None:
+            runner = self._coding_runner(cwd)
+        else:
+            from .coding import CodingRunner
+            runner = CodingRunner(root=cwd, write=True, fallback=self.fallback)
+        if self.after_step is not None and hasattr(runner, "after_write"):
+            runner.after_write = self.after_step
+        data = runner.run(self._station, prompt, self._schema)
+        usage = data.pop("_usage", None) or {}
+        return json.dumps(data), usage
 
 
 class ClaudeCodeBuilder(ExternalBuilder):
@@ -435,4 +507,5 @@ class CodexBuilder(ExternalBuilder):
         return text, {}
 
 
-BUILDERS = {"claude-code": ClaudeCodeBuilder, "codex": CodexBuilder}
+BUILDERS = {"keelspec": KeelSpecBuilder, "claude-code": ClaudeCodeBuilder,
+            "codex": CodexBuilder}

@@ -15,6 +15,7 @@ from render_blog import page  # noqa: E402  (shared chrome: nav, footer, head)
 from compare_page import BODY as COMPARE_BODY  # noqa: E402
 from demo_page import BODY as DEMO_BODY  # noqa: E402
 from pdlc_page import BODY as PDLC_BODY  # noqa: E402
+from factory_page import BODY as FACTORY_BODY  # noqa: E402
 from playground_page import BODY as PLAYGROUND_BODY  # noqa: E402
 from playground_page import extra_head as playground_head  # noqa: E402
 
@@ -324,6 +325,14 @@ PAGES["playground.html"] = (
     "the approval yourself.",
     PLAYGROUND_BODY)
 HEADS["playground.html"] = playground_head()
+
+
+PAGES["factory.html"] = (
+    "The factory: AI approval for low-risk changes — KeelSpec",
+    "Run a backlog of features down the governed line at once, review each change "
+    "against escalation rules, let an AI approver sign off only what is provably low "
+    "risk, and let CI merge after keelspec merge-check. With a one-minute offline demo.",
+    prose("The factory", FACTORY_BODY, updated=False))
 
 
 def main() -> int:

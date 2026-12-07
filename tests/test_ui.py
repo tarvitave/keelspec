@@ -190,3 +190,20 @@ def test_a_network_bind_is_read_only(product):
 def test_the_cli_knows_the_command():
     args = _build_parser().parse_args(["ui", "--port", "9999"])
     assert args.cmd == "ui" and args.port == 9999 and args.host == "127.0.0.1"
+
+
+def test_the_line_page_reads_the_ledger_and_orchestrator_runs(product, project):
+    runs = project / ".keelspec" / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    (runs / "FEAT-x-20261201T000000Z.json").write_text(json.dumps({
+        "feature": "FEAT-x", "status": "proposed", "risk": {"tier": "light"},
+        "change": {"files": {"src/a.py": {}}, "added": 3, "removed": 1,
+                   "review": {"escalations": []}},
+        "approval": {"route": "ai", "approver": {"approve": True, "reasoning": "tiny"}}}))
+    (project / ".keelspec" / "ledger.json").write_text(json.dumps({"features": {
+        "FEAT-x": {"status": "proposed", "approval": "ai"},
+        "FEAT-y": {"status": "proposed", "approval": "human"}}}))
+    out = product.line()
+    assert out["awaiting_review"] == ["FEAT-y"]
+    row = out["runs"][0]
+    assert row["route"] == "ai" and row["lines"] == 4 and row["approver"] == "tiny"

@@ -336,9 +336,11 @@ identical to native-only; if the call fails it abstains rather than blocking.
 
 ### What is structural
 
-- **Nothing merges.** The orchestrator's terminal state is a report. `validate` is
-  the judge and a human decides; every station past the gate is deterministic or
-  human by construction, and a test asserts it.
+- **KeelSpec merges nothing.** The orchestrator's terminal state is a report.
+  `validate` is the judge. By default a person approves every change; a tier with
+  `ai_approval: true` lets the AI approver sign off a change the deterministic
+  change review finds low risk, and your CI merges it after `keelspec merge-check`.
+  The agent can refuse a change that qualifies, never approve one that does not.
 - **Minor findings do not block.** A gate that fires on nitpicks trains people to
   bypass it, and a bypassed gate is worse than none.
 - **An unreachable critic abstains.** One flaky provider must not become an outage.
@@ -346,6 +348,40 @@ identical to native-only; if the call fails it abstains rather than blocking.
 
 Control flow is ordinary code; reasoning lives inside a station. Supply your own
 `Runner` to change what any station does.
+
+### Several features, AI approval of low-risk changes, and checks
+
+```bash
+keelspec line --status ready --builder claude-code --branch   # each in its own worktree
+keelspec merge-check --base origin/main                        # in CI, on the PR
+keelspec kaizen                                                # what keeps going wrong
+```
+
+```yaml
+delivery:
+  tiers:
+    - name: light
+      min_score: 0
+      ai_approval: true            # the AI approver may sign off, if the review allows
+  escalate:                        # on top of dependencies, migrations, infra, CI...
+    - {name: payments, paths: ["src/payments/**"], reason: money moves here}
+  max_diff_lines: 300
+  review_capacity: 4               # hold new work while 4 proposals wait for a person
+  checks:
+    fast: ruff check .             # after every edit, back to the builder
+    full: python -m pytest -q      # a lens: the builder cannot finish while it fails
+    e2e: npx playwright test       # a lens; screenshots kept with the run, hashed
+    artifacts: ["test-results/**/*.png"]
+```
+
+A change is AI-approved only when its tier allows it, every critic answered and
+none refuted, every check passed, no question was left open, no escalation rule
+hit and the diff is under the limit, and then the approver agreed. Everything else
+waits for a person, with the reasons on the run. `--branch` puts the change and its
+record on `keelspec/<id>`; `merge-check` re-derives every condition from the pull
+request, so a commit pushed after approval goes back to a person. Use GitHub's
+merge queue for the combined-code check. See [docs/factory.md](docs/factory.md),
+including the Claude Code plugin (`/plugin marketplace add tarvitave/keelspec`).
 
 ### What the line has been doing
 
@@ -560,7 +596,10 @@ Optional, at the top level:
 - **`delivery`** — the risk model `keelspec orchestrate` applies.
   **`risk_factors`** maps a field to the score each of its values adds; **`tiers`**
   lists `{name, min_score, approvers, lenses, clean, max_repair, independent_critic}`,
-  and the highest tier the score reaches applies. `independent_critic: true` refuses
+  and the highest tier the score reaches applies. `ai_approval: true` lets the AI
+  approver sign off a low-risk change at that tier. `escalate`, `escalate_defaults`,
+  `max_diff_lines`, `review_capacity` and `checks` are described in
+  [docs/factory.md](docs/factory.md). `independent_critic: true` refuses
   to run unless at least one critic comes from a different model vendor than the
   builder: `--cross-provider`, or a builder such as `codex` when the critics are
   Claude. Unset tier fields keep the line's default.

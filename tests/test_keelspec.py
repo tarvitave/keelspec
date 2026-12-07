@@ -409,12 +409,20 @@ def test_the_orchestrator_cannot_merge_anything():
     from keelspec import orchestration
     from keelspec.orchestration import Orchestrator, StubRunner
 
-    report = Orchestrator(StubRunner()).run("FEAT-refunds")
+    runner = StubRunner(approve=True)
+    report = Orchestrator(runner).run("FEAT-refunds")
     assert report.status in {"proposed", "refuted", "blocked", "error"}
-    # no station on the line past the gate is an agent
+    # no station on the line past the gate is an agent...
     for sid in ("ST-07", "ST-08", "ST-09", "ST-10"):
         assert orchestration.BY_ID[sid].kind != orchestration.AGENT
     assert orchestration.BY_ID["ST-09"].kind == orchestration.HUMAN
+    # ...except the AI approver, which the line itself never calls: only
+    # keelspec.approval.decide does, after the deterministic gate has said yes.
+    after_gate = [s.id for s in orchestration.ROSTER[orchestration.ROSTER.index(
+        orchestration.BY_ID["ST-07"]):] if s.kind == orchestration.AGENT]
+    assert after_gate == ["ST-08b"]
+    assert "ST-08b" not in {sid for sid, _ in runner.calls}
+    assert report.approval == {}
 
 
 # ── the coding sandbox ───────────────────────────────────────────────────────
@@ -1205,7 +1213,8 @@ def test_inserting_the_cleaner_did_not_renumber_the_roster():
 
     ids = [s.id for s in ROSTER]
     assert ids == ["ST-01", "ST-02", "ST-03", "ST-04", "ST-04b", "ST-04c",
-                   "ST-05", "ST-06", "ST-06b", "ST-07", "ST-08", "ST-09", "ST-10"]
+                   "ST-05", "ST-06", "ST-06b", "ST-07", "ST-08", "ST-08b", "ST-09",
+                   "ST-10"]
     assert BY_ID["ST-05"].name == "Test"          # unchanged by the insertion
     assert BY_ID["ST-06"].name == "Verify"
     assert BY_ID["ST-08"].name == "CI gates"

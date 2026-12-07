@@ -357,6 +357,7 @@ STATION_CONCEPTS = {
     "ST-05": "code.repair",         # adversarial coverage
     "ST-06": "code.repair",         # five refuting lenses
     "ST-06b": "spec.disambiguate",  # was it the code, or the requirement?
+    "ST-08b": "code.repair",        # may this low-risk change merge without a person?
 }
 DEFAULT_CONCEPT = "general.assist"
 

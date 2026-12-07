@@ -1,0 +1,12 @@
+{
+  "name": "keelspec",
+  "description": "KeelSpec: the governance layer for agent-built software.",
+  "owner": { "name": "tarvitave", "url": "https://github.com/tarvitave" },
+  "plugins": [
+    {
+      "name": "keelspec",
+      "source": "./packaging/claude-code-plugin",
+      "description": "Validate specs on every edit, the product graph over MCP, and skills for writing specs and running the governed line."
+    }
+  ]
+}

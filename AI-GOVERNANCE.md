@@ -55,6 +55,8 @@ gateway, not by KeelSpec.
 |---|---|---|
 | `.keelspec/runs/<feature>-<stamp>.json` | every station's structured output, every verdict, triage, risk tier, approvals, timings, and token counts per model call | Your call. It is the audit trail of what the line did. |
 | `.keelspec/runs/<feature>-<stamp>.patch` | the change an external builder made, as a git patch | Keep it with its run record. It is what the critics judged. |
+| `.keelspec/runs/<feature>-<stamp>-evidence/` | files an `e2e` check produced (screenshots, traces), each hashed on the run record | Keep it with its run record. |
+| `.keelspec/ledger.json` | where each feature in `keelspec line` is, and who must approve it | Working state; no need to commit it. |
 | `.keelspec/disambiguations/<feature>.json` | the human gate: questions, answers, and named approvals by role | Commit it. The commit is the approver's signature. |
 
 Neither file stores prompts or raw model responses beyond the structured results.
@@ -66,8 +68,17 @@ Neither file stores prompts or raw model responses beyond the structured results
 - **On refutation**, triage decides whether the fault is one a retry can fix. If it
   is a requirement, design, dependency, environment, model or business-decision
   problem, it goes to a person.
-- **Nothing merges.** The line's terminal state is a report. `validate` is a
-  deterministic gate, and a person merges.
+- **KeelSpec merges nothing.** The line's terminal state is a report. `validate`
+  is a deterministic gate. By default a person approves every change.
+- **AI approval is opt-in, per risk tier, and narrow.** A tier with
+  `ai_approval: true` lets the AI approver (ST-08b) sign off a change, but only
+  after code has checked that every critic answered and none refuted, every check
+  passed, no question was left open, the diff hits no escalation rule (dependencies,
+  migrations, infrastructure, agent configuration, credentials, CI, and your own
+  paths) and is under the size limit. The approver can only refuse on top of that.
+  `keelspec merge-check` re-derives each condition from the pull request in CI, and
+  your CI, not KeelSpec, merges. Leave `ai_approval` off for anything that moves
+  money.
 
 A second model is a second opinion, not a substitute for domain expertise, an
 accountable approver or business validation. The line is built so that it never has

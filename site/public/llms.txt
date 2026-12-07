@@ -62,6 +62,7 @@ bundle is stale. Projects register their own in a `9xx` range via plugins.
 - [How it compares](https://keelspec.com/compare.html): KeelSpec beside agent platforms, governance tools, guardrails, MCP gateways and frameworks
 - [Get started](https://keelspec.com/get-started.html): one business process end to end: agents, MCP tool servers, policies, a workflow, scenarios, inventory, evidence
 - [Playground](https://keelspec.com/playground.html): edit, validate, simulate and run the payments workflow live, with a real model and a human approval step
+- [The factory](https://keelspec.com/factory.html): several features at once, the change review, AI approval of low-risk changes, merge-check in CI, and a one-minute offline demo
 - [Blog](https://keelspec.com/blog/): 21 articles on product-as-code
 - [Source and README](https://github.com/tarvitave/keelspec)
 - [Payments case study](https://keelspec.com/blog/payments-case-study.html)

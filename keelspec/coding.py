@@ -149,6 +149,9 @@ class CodingRunner:
                  fallback: Any = None, model: str = "claude-opus-5",
                  thinking: Any = None):
         self.sandbox = Sandbox(root, write=write)
+        # Called after every successful write; its text (the project's fast check)
+        # is appended to the tool result, so the model sees a break at once.
+        self.after_write: Any = None
         self.max_turns = max_turns
         self.model = model
         self._api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
@@ -183,7 +186,12 @@ class CodingRunner:
             if name == "read_file":
                 return self.sandbox.read_file(args["path"])
             if name == "write_file":
-                return self.sandbox.write_file(args["path"], args.get("content", ""))
+                done = self.sandbox.write_file(args["path"], args.get("content", ""))
+                if self.after_write is not None and self.sandbox.write_enabled:
+                    checked = self.after_write()
+                    if checked:
+                        done += "\n" + checked
+                return done
             return f"unknown tool: {name}"
         except PathOutsideRoot as exc:
             return f"REFUSED: {exc}"
@@ -295,6 +303,9 @@ class OpenAICodingRunner(CodingRunner):
                  concept_header: str = "x-fife-concept",
                  extra_headers: dict | None = None, timeout: float = 120.0):
         self.sandbox = Sandbox(root, write=write)
+        # Called after every successful write; its text (the project's fast check)
+        # is appended to the tool result, so the model sees a break at once.
+        self.after_write: Any = None
         self.max_turns = max_turns
         self.model = model
         self.base_url = base_url
