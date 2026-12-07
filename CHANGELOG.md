@@ -24,6 +24,8 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-07
+
 ### Added
 
 - **AI approval of low-risk changes.** A risk tier with `ai_approval: true` lets
