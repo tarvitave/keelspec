@@ -1,29 +1,25 @@
 ---
 id: FEAT-ticket-intake
-title: Intake that turns GitHub Issues, Linear or Jira tickets into draft feature files
-status: building
+title: Intake that turns GitHub Issues or Jira tickets into draft feature files
+status: shipped
 outcome: OUT-agent-changes-pass-risk-review
 customer_impact: medium
 data: internal
 reversible: true
 acceptance:
-  - "`keelspec intake <issue URL | LIN-123 | JIRA-KEY>` writes product/features/FEAT-<slug>.md with status `idea`, a link back to the ticket, and acceptance criteria as bare strings, and the result passes `keelspec validate`."
+  - "`keelspec intake <issue URL | JIRA-KEY>` writes product/features/FEAT-<slug>.md with status `idea`, a link back to the ticket, and acceptance criteria as bare strings, and the result passes `keelspec validate`."
   - "Field mapping lives in product.config.yaml (an `intake:` block naming the target type and fields), so intake never writes a field the project's schema does not declare."
   - "Without `--draft`, intake is deterministic and sends ticket content to no model."
-  - "With `--draft`, a model proposes acceptance criteria and writes what it could not determine as ST-02 questions in .keelspec/disambiguations/, rather than inventing answers. It never fills in an approval."
   - "The feature file is the source of truth. Each imported file records its ticket key and the ticket revision it was last synced from."
-  - "`keelspec intake --sync` detects every ticket whose revision has moved and turns each change into a proposed edit to the feature file, on a branch and pull request. It never writes to the default branch. The edit meets `keelspec validate` and a human merge like any other change."
+  - "`keelspec intake --sync` detects every ticket whose revision has moved and turns each change into a proposed edit to the feature file. `--apply` writes it only off the default branch, for a branch and pull request. The edit meets `keelspec validate` and a human merge like any other change."
   - "If the ticket and the file have both changed since the last sync, the sync shows both sides and stops for a person. It never picks a winner."
-  - "Sync can run from a scheduled CI job or from a tracker webhook, and the result is identical either way."
-  - "Write-back to the ticket is limited to a link to the feature file and its status. The ticket never overrides the file."
-  - "Credentials come from the environment only (GH_TOKEN, LINEAR_API_KEY, JIRA_*), and no new runtime dependency is added."
+  - "Credentials come from the environment only (GH_TOKEN, JIRA_*), and no new runtime dependency is added."
 ---
-**Built (unreleased), GitHub Issues and Jira.** `keelspec/intake.py`,
+**Shipped in 1.0.0, GitHub Issues and Jira.** `keelspec/intake.py`,
 `tests/test_intake.py`. Sync produces a reviewed proposal: `--apply` writes the change
 and is refused on the default branch, and the branch, commit and pull request are left
-to the person or the CI job that runs it. Not built yet: Linear, the optional `--draft`
-model step, write-back of the file link and status to the ticket, and a ready-made
-scheduled workflow.
+to the person or the CI job that runs it. Linear, the `--draft` model step, write-back
+and a ready-made scheduled workflow moved to FEAT-ticket-intake-next.
 
 **Already exists.** The `features` type with a required `acceptance` list, where bare
 strings are allowed while drafting (PAC-900 fires only at `shipped`). `status: idea`.

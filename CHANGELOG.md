@@ -791,10 +791,22 @@ verified by a byte-identical parity test.
 - LGPL-3.0-or-later: copyleft on the engine, and importing it as a library does not
   place your project under the LGPL.
 
-[Unreleased]: https://github.com/tarvitave/fastpdlc/compare/v0.4.0...HEAD
-[0.4.0]: https://github.com/tarvitave/fastpdlc/compare/v0.3.1...v0.4.0
-[0.3.1]: https://github.com/tarvitave/fastpdlc/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/tarvitave/fastpdlc/compare/v0.2.1...v0.3.0
-[0.2.1]: https://github.com/tarvitave/fastpdlc/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/tarvitave/fastpdlc/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/tarvitave/fastpdlc/releases/tag/v0.1.0
+[Unreleased]: https://github.com/tarvitave/keelspec/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/tarvitave/keelspec/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/tarvitave/keelspec/compare/v1.0.1...v1.1.0
+[1.0.1]: https://github.com/tarvitave/keelspec/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/tarvitave/keelspec/compare/v0.7.0...v1.0.0
+[0.7.0]: https://github.com/tarvitave/keelspec/compare/v0.6.3...v0.7.0
+[0.6.3]: https://github.com/tarvitave/keelspec/compare/v0.6.2...v0.6.3
+[0.6.2]: https://github.com/tarvitave/keelspec/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/tarvitave/keelspec/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/tarvitave/keelspec/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/tarvitave/keelspec/compare/v0.4.2...v0.5.0
+[0.4.2]: https://github.com/tarvitave/keelspec/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/tarvitave/keelspec/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/tarvitave/keelspec/compare/v0.3.1...v0.4.0
+[0.3.1]: https://github.com/tarvitave/keelspec/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/tarvitave/keelspec/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/tarvitave/keelspec/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/tarvitave/keelspec/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/tarvitave/keelspec/releases/tag/v0.1.0

@@ -39,6 +39,7 @@ CODES = {
     "SITE-040": "page has no <title>",
     "SITE-041": "page does not have exactly one <h1>",
     "SITE-050": "page has no markdown rendition for agents",
+    "SITE-060": "sitemap.xml is out of date (run: python tools/render_sitemap.py)",
 }
 
 
@@ -169,6 +170,10 @@ def main() -> int:
     findings: list[tuple[str, str]] = []
     for page in pages:
         findings += check_page(page)
+    from render_sitemap import render as render_sitemap
+    sitemap = PUBLIC / "sitemap.xml"
+    if not sitemap.exists() or sitemap.read_text(encoding="utf-8") != render_sitemap(PUBLIC):
+        findings.append(("SITE-060", "sitemap.xml"))
 
     if findings:
         print(f"SITE CHECK FAILED — {len(findings)} finding(s) across {len(pages)} page(s)\n")
