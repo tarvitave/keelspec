@@ -224,7 +224,10 @@ as you left it, so each change sits next to the evidence that prompted it.
 - two skills, `/keelspec:write-spec` and `/keelspec:run-line`.
 
 ```
-pip install keelspec
+pip install 'keelspec[mcp]'          # the MCP server needs the extra
 /plugin marketplace add tarvitave/keelspec
 /plugin install keelspec@keelspec
 ```
+
+If the project builds with `-p`, set `plugin:` in `product.config.yaml` so the hook
+and the MCP server load the same plugin.

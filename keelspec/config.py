@@ -191,6 +191,10 @@ class Config(BaseModel):
     prices: dict[str, Price] = Field(default_factory=dict)
     # Optional: how `keelspec intake` maps tickets onto artifacts.
     intake: Intake | None = None
+    # Optional: the project's plugin, a module name or a .py path relative to this
+    # file's directory. Every command uses it unless -p names another, so the Claude
+    # Code hook and the MCP server load it too.
+    plugin: str | None = None
 
     @model_validator(mode="before")
     @classmethod

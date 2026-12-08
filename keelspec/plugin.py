@@ -30,6 +30,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import pathlib
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -61,20 +62,71 @@ class Registry:
         self.extra_outputs.append((path, renderer))
 
 
+def _is_path(spec: str) -> bool:
+    return spec.endswith(".py") or "/" in spec or "\\" in spec
+
+
+def resolve_plugin(cli: str | None, config: object = None,
+                   config_path: str | pathlib.Path | None = None) -> str | None:
+    """The plugin to load: ``-p`` when given, otherwise the config's ``plugin:``.
+
+    A path in the config is relative to the config file's directory and comes back
+    absolute, so it loads the same from any working directory. A module name comes
+    back as is, with the config's directory put on ``sys.path`` so it can be imported.
+    """
+    if cli:
+        return cli
+    spec = getattr(config, "plugin", None)
+    if not spec:
+        return None
+    base = pathlib.Path(config_path or ".").resolve().parent
+    if _is_path(spec):
+        return str((base / spec).resolve())
+    if str(base) not in sys.path:
+        sys.path.insert(0, str(base))
+    return spec
+
+
+def plugin_relpath(spec: str | None, root: str | pathlib.Path) -> str | None:
+    """The plugin file's path relative to the project root, for the protected paths.
+
+    None for a module name, or for a file outside the root."""
+    if not spec or not _is_path(spec):
+        return spec or None
+    try:
+        rel = pathlib.Path(spec).resolve().relative_to(pathlib.Path(root).resolve())
+    except ValueError:
+        return None
+    return rel.as_posix()
+
+
 def load_plugin(spec: str | None) -> Registry:
     """Load a plugin by dotted module name or file path; return its populated Registry.
 
-    An empty/None spec yields an empty Registry (the pure-core behaviour)."""
+    An empty/None spec yields an empty Registry (the pure-core behaviour). A plugin
+    that cannot be found stops with a message saying so, not a traceback."""
     reg = Registry()
     if not spec:
         return reg
     p = pathlib.Path(spec)
-    if p.suffix == ".py" and p.exists():
+    if _is_path(spec):
+        if not p.is_file():
+            raise SystemExit(f"plugin file not found: {spec}. Set `plugin:` in the config "
+                             "to a path relative to the config file, or pass -p.")
         mod_spec = importlib.util.spec_from_file_location("_keelspec_plugin", p)
         module = importlib.util.module_from_spec(mod_spec)
         mod_spec.loader.exec_module(module)  # type: ignore[union-attr]
     else:
-        module = importlib.import_module(spec)
+        try:
+            module = importlib.import_module(spec)
+        except ModuleNotFoundError as exc:
+            # Only when the plugin itself is missing; a missing import inside the
+            # plugin is the plugin's own error and keeps its traceback.
+            if exc.name and (spec == exc.name or spec.startswith(exc.name + ".")):
+                raise SystemExit(f"plugin module not found: {spec}. Set `plugin:` in the "
+                                 "config to a module or a .py path relative to the config "
+                                 "file, or pass -p.") from None
+            raise
     register = getattr(module, "register", None)
     if register is None:
         raise SystemExit(f"plugin '{spec}' has no register(registry) function")

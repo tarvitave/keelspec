@@ -57,9 +57,10 @@ class Product:
 
     def index(self) -> ProductIndex:
         from .config import load_config
-        from .plugin import load_plugin
-        return ProductIndex.build(load_config(self.config_path), self.root,
-                                  load_plugin(self.plugin))
+        from .plugin import load_plugin, resolve_plugin
+        config = load_config(self.config_path)
+        return ProductIndex.build(config, self.root, load_plugin(
+            resolve_plugin(self.plugin, config, self.config_path)))
 
     def bundle(self) -> dict[str, list[dict]]:
         return reads._bundle(self.index())

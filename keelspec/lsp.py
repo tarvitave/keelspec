@@ -217,7 +217,7 @@ def serve(  # pragma: no cover - protocol glue; needs the optional pygls extra
 
     from . import __version__
     from .config import load_config
-    from .plugin import load_plugin
+    from .plugin import load_plugin, resolve_plugin
 
     root_path = pathlib.Path(root).resolve()
     server = LanguageServer("keelspec", __version__)
@@ -235,8 +235,10 @@ def serve(  # pragma: no cover - protocol glue; needs the optional pygls extra
 
     def index(refresh: bool = False) -> ProductIndex:
         if refresh or state["index"] is None:
-            config = load_config(root_path / config_path if not pathlib.Path(config_path).is_absolute() else config_path)
-            state["index"] = ProductIndex.build(config, root_path, load_plugin(plugin))
+            cfg = config_path if pathlib.Path(config_path).is_absolute() else root_path / config_path
+            config = load_config(cfg)
+            state["index"] = ProductIndex.build(config, root_path,
+                                                load_plugin(resolve_plugin(plugin, config, cfg)))
         return state["index"]
 
     def to_range(loc: Location):
