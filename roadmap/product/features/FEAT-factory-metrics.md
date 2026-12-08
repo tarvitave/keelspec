@@ -1,7 +1,7 @@
 ---
 id: FEAT-factory-metrics
 title: "Factory metrics: critic rejection rate, spec-drift rate, review load, cost per merged PR"
-status: building
+status: shipped
 outcome: OUT-agent-changes-pass-risk-review
 customer_impact: low
 data: internal
@@ -25,7 +25,7 @@ code.
 single file. (3) Token usage is not captured anywhere yet: the runners set `max_tokens`
 but do not record usage. (4) Linking a run to a merged PR.
 
-**Built (unreleased).** All six criteria, in `keelspec/metrics.py` and
-`tests/test_metrics.py`. The line never commits, so it prints the trailer rather than
-writing it; a person, or the tooling that opens the PR, puts it on the commit. The
-cross-provider critic's call is not yet metered: it bypasses the station runner.
+**Shipped in 1.0.0.** All six criteria, in `keelspec/metrics.py` and
+`tests/test_metrics.py`. Since 1.1.0, `orchestrate --branch` writes the trailer on the
+commit it makes. One gap: the cross-provider critic's call bypasses the station runner,
+so its tokens are not recorded; that is FEAT-meter-cross-provider-critic.
