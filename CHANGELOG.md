@@ -24,6 +24,29 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-08
+
+### Fixed
+
+- **A project's plugin now loads everywhere, not only where `-p` is typed.** The
+  config gains an optional `plugin:` (a module name, or a `.py` path relative to the
+  config file). Every command uses it unless `-p` names another, and so do
+  `keelspec mcp`, `keelspec ui` and `keelspec lsp`, re-read on each rebuild. Before,
+  the Claude Code plugin's hook and MCP server ran without the project's plugin: in a
+  project that builds with `-p`, every spec edit got a false `PAC-060` ("stale")
+  telling Claude to run a bare `keelspec build`, which would have rewritten the bundle
+  without the plugin's fields, and the project's own checks never ran. Set `plugin:`
+  if your project has one.
+- **A missing plugin is a clear error**, naming the file or module, not a traceback.
+- **The protected paths name the plugin file relative to the project root**, also when
+  it was given with `-C` or through the config.
+
+### Changed
+
+- **Install docs: the Claude Code plugin needs `pip install 'keelspec[mcp]'`.** With
+  plain `keelspec`, the MCP server stops at start-up and Claude Code shows only
+  "Connection closed".
+
 ## [1.1.0] — 2026-12-07
 
 ### Added

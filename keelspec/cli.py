@@ -24,7 +24,7 @@ import sys
 
 from . import engine, evidence, metrics, orchestration, risk
 from .config import load_config
-from .plugin import load_plugin
+from .plugin import load_plugin, plugin_relpath, resolve_plugin
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -739,7 +739,7 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
         builder = BUILDERS[args.builder](
             args.root, fallback=ClaudeRunner(),
             protected=protected_paths(config, config_path=args.config,
-                                      plugin=args.plugin))
+                                      plugin=args.plugin_rel))
         runner = builder
     else:
         # Develop needs tools; every other station is one structured call.
@@ -863,7 +863,7 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
         if change:
             from .builders import protected_paths
             reviewed = approval.review(change, delivery, protected_paths(
-                config, config_path=args.config, plugin=args.plugin))
+                config, config_path=args.config, plugin=args.plugin_rel))
             report.change = {**change, "review": reviewed}
             top = builder.worktree.top
         report.approval = approval.decide(report, assessment.tier, change, reviewed,
@@ -1004,6 +1004,8 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     config_path = f"{args.root}/{args.config}" if args.root != "." else args.config
     config = load_config(config_path)
+    args.plugin = resolve_plugin(args.plugin, config, config_path)
+    args.plugin_rel = plugin_relpath(args.plugin, args.root)
     registry = load_plugin(args.plugin)
 
     if args.cmd == "validate" and args.watch:
@@ -1042,7 +1044,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "merge-check":
         from .approval import merge_check
         ok, reasons, info = merge_check(config, args.root, args.base, run=args.run,
-                                        config_path=args.config, plugin=args.plugin)
+                                        config_path=args.config, plugin=args.plugin_rel)
         if args.as_json:
             sys.stdout.write(json.dumps({"ok": ok, "reasons": reasons, **info},
                                         indent=2) + "\n")

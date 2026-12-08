@@ -264,7 +264,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tarvitave/keelspec@v1.1.0
+      - uses: tarvitave/keelspec@v1.1.1
         with:
           config: product.config.yaml
           plugin: product_hooks.py

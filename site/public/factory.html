@@ -143,7 +143,7 @@ the review queue, and writes <code>.keelspec/kaizen.md</code>.</p>
 <h2>Use it on your repository</h2>
 
 <h3>1. Install, and pick a builder</h3>
-<pre><code>pip install -e &quot;.[runtime]&quot;            # from a clone, until 1.1 is on PyPI
+<pre><code>pip install &quot;keelspec[runtime]&quot;
 npm install -g @anthropic-ai/claude-code   # or Codex; or use the built-in builder
 export ANTHROPIC_API_KEY=...           # the critics, Triage and the AI approver</code></pre>
 <p>The builder runs in a throwaway git worktree, never in your working tree. Its own
@@ -220,11 +220,14 @@ approver declined, each with where to fix it. The file's last section, "Changes 
 made", is for you, and regenerating the file keeps it.</p>
 
 <h3>6. In Claude Code</h3>
-<pre><code>/plugin marketplace add tarvitave/keelspec
+<pre><code>pip install &quot;keelspec[mcp]&quot;          # the MCP server needs the extra
+/plugin marketplace add tarvitave/keelspec
 /plugin install keelspec@keelspec</code></pre>
 <p>The plugin runs <code>keelspec validate</code> after every spec edit and feeds the
 findings back to Claude. It also adds the product graph over MCP and two skills:
-<code>/keelspec:write-spec</code> and <code>/keelspec:run-line</code>.</p>
+<code>/keelspec:write-spec</code> and <code>/keelspec:run-line</code>. If your project
+builds with <code>-p</code>, set <code>plugin:</code> in <code>product.config.yaml</code>
+so the hook and the MCP server load the same plugin.</p>
 
 <h2>What it does not do</h2>
 <ul>

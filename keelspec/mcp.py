@@ -310,6 +310,16 @@ def evidence_verify(root: str | pathlib.Path, file: str) -> dict:
 
 
 # ── the protocol wiring ──────────────────────────────────────────────────────
+def build_index(cfg_path: str | pathlib.Path, root: str | pathlib.Path,
+                plugin: str | None = None) -> ProductIndex:
+    """The graph the server answers from, with the project's plugin: -p when the
+    server was started with one, otherwise the config's ``plugin:``."""
+    from .config import load_config
+    from .plugin import load_plugin, resolve_plugin
+    config = load_config(cfg_path)
+    return ProductIndex.build(config, root, load_plugin(resolve_plugin(plugin, config, cfg_path)))
+
+
 def serve(  # pragma: no cover - protocol glue; needs the optional mcp extra
     config_path: str = "product.config.yaml", root: str = ".", plugin: str | None = None
 ) -> int:
@@ -330,9 +340,6 @@ def serve(  # pragma: no cover - protocol glue; needs the optional mcp extra
         )
         return 2
 
-    from .config import load_config
-    from .plugin import load_plugin
-
     root_path = pathlib.Path(root).resolve()
     cfg = pathlib.Path(config_path)
     cfg_path = cfg if cfg.is_absolute() else root_path / cfg
@@ -340,7 +347,7 @@ def serve(  # pragma: no cover - protocol glue; needs the optional mcp extra
     def index() -> ProductIndex:
         """Rebuilt per call: an agent edits the tree between them, and a cached
         graph would answer questions about the tree as it used to be."""
-        return ProductIndex.build(load_config(cfg_path), root_path, load_plugin(plugin))
+        return build_index(cfg_path, root_path, plugin)
 
     server = FastMCP("keelspec")
 
