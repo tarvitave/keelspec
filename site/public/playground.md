@@ -17,6 +17,19 @@ A real payments exception process, governed by KeelSpec: a workflow,
 The data is synthetic and no money can move.
  Your copy is private to your browser and is deleted after 24 hours.
  New to KeelSpec? [The walkthrough](/get-started.html) explains every part.
+ To see AI approval of low-risk changes, open the factory tab below.
+
+## The factory line
+
+Three features go down KeelSpec's line together, each in its own git
+ worktree. For each proposed change, deterministic checks decide whether the AI approver
+ may even be asked; anything they find goes to a person. Change the settings, run the
+ line, and see who approves what, and why. Then CI's `merge-check` re-checks
+ the AI-approved branch, before and after someone pushes to it.
+
+No model is called, so there is no cost and no email. The builder,
+ critics and approver are scripted; the checks that decide the route are the real
+ KeelSpec code, running on a real git repository. A run takes about ten seconds.
 
 Starting your copy of the example…
 

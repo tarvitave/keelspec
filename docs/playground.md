@@ -80,6 +80,28 @@ The playground also refuses edits that are not valid YAML frontmatter or are ove
 change to `product.config.yaml`. The example's tool files and servers are baked into
 the image, read-only.
 
+## The factory tab
+
+`playground.html#factory` runs the factory demo (`examples/factory-demo/factory_demo.py`)
+with the visitor's settings: each feature's risk, whether the low-risk tier allows AI
+approval, `max_diff_lines`, the escalation paths, whether the approver says yes, whether
+the copy fix also bumps a dependency, and whether someone pushes to the approved branch
+afterwards. The page shows who approves each change and why, merge-check before and
+after the extra commit, the ledger, the config the settings wrote, kaizen, and every
+command with its output.
+
+- **Values, never commands.** `factory_demo.check()` refuses unknown keys and
+  malformed values, and `config_text()` writes the config itself. Escalation paths are
+  limited to letters, digits, `. _ - / *`, with no `..`. The checks it runs are fixed.
+- **No model, no key, no email.** The builder, critics and approver are scripted; the
+  route is decided by the real change review, eligibility rules and merge-check, over a
+  real git repository in a temporary directory that is deleted afterwards.
+- **Limits.** `POST /api/play/factory` runs one worker process with a 55-second limit
+  (the API proxy waits 60), at most 2 at once (`PLAYGROUND_FACTORY_LIVE`), and 30 runs
+  per IP per day (`PLAYGROUND_FACTORY_PER_DAY`). It needs no session.
+- **The image needs git**, installed from Debian's packages in the Dockerfile, and
+  the deploy job copies `factory_demo.py` into it.
+
 ## API
 
 | method | path | does |
@@ -93,6 +115,7 @@ the image, read-only.
 | GET | `/api/play/runs/{id}` | the record so far (polled by the page) |
 | POST | `/api/play/runs/{id}/approve` and `/reject` | sign as the visitor, then resume |
 | GET | `/api/play/inventory` | `keelspec inventory --format json` |
+| POST | `/api/play/factory` | the factory line with `{settings}`; no session needed |
 
 ## Build order (all done, 2026-12-03)
 

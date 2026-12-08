@@ -443,6 +443,104 @@
     }).catch(function (e) { note(out, e.message, "bad"); });
   }
 
+  /* ── the factory ──────────────────────────────────────────────────────── */
+  var FACTORY_DEFAULTS = { copy: "low", fx: "low", cards: "high", dep: false, ai: true,
+                           max: 300, esc: "src/payments/**", approver: "yes", tamper: true };
+
+  function factoryDefaults() {
+    var d = FACTORY_DEFAULTS;
+    $("pg-f-copy").value = d.copy; $("pg-f-fx").value = d.fx; $("pg-f-cards").value = d.cards;
+    $("pg-f-dep").checked = d.dep; $("pg-f-ai").checked = d.ai; $("pg-f-max").value = d.max;
+    $("pg-f-esc").value = d.esc; $("pg-f-approver").value = d.approver;
+    $("pg-f-tamper").checked = d.tamper;
+    clear($("pg-factory-out"));
+  }
+
+  function factorySettings() {
+    return {
+      risk: { "FEAT-copy-fix": $("pg-f-copy").value, "FEAT-fx-rounding": $("pg-f-fx").value,
+              "FEAT-card-limits": $("pg-f-cards").value },
+      dependency: $("pg-f-dep").checked,
+      ai_approval: $("pg-f-ai").checked,
+      max_diff_lines: parseInt($("pg-f-max").value, 10) || 0,
+      escalate: $("pg-f-esc").value.split("\n").map(function (l) { return l.trim(); })
+        .filter(Boolean),
+      approver: $("pg-f-approver").value,
+      tamper: $("pg-f-tamper").checked
+    };
+  }
+
+  function mergeNote(title, mc) {
+    return el("p", { class: "pg-note " + (mc.ok ? "ok" : "warn") }, [
+      el("strong", { text: title + " " }),
+      mc.ok ? "merge-check passes: the pull request may merge without a person's review."
+            : "merge-check fails, so the pull request waits for a person: "
+              + (mc.reasons || []).join("; ")]);
+  }
+
+  function drawFactory(r) {
+    var out = clear($("pg-factory-out"));
+    var ai = r.features.filter(function (f) { return f.route === "ai"; }).length;
+    out.appendChild(el("p", { class: "pg-note ok", text: "The line proposed " + r.features.length
+      + " change(s): " + ai + " approved by the AI approver, " + (r.features.length - ai)
+      + " waiting for a person." }));
+    out.appendChild(el("div", { class: "pg-feats" }, r.features.map(function (f) {
+      var reasons = f.route === "ai"
+        ? ["every critic answered and none refuted", "checks: " + f.checks.map(function (c) {
+            return c.kind + " " + (c.ok ? "passed" : "failed"); }).join(", "),
+           "no escalation rule hit; " + f.lines + " changed line(s) is under the limit",
+           "then the AI approver was asked, and said yes"]
+        : f.reasons.map(function (x) {
+            return x.indexOf("stub approver") >= 0
+              ? "the AI approver was asked and said no (scripted)" : x; });
+      return el("div", { class: "pg-feat" + (f.route === "ai" ? " ai" : "") }, [
+        el("h3", { text: f.feature }),
+        el("div", { class: "pg-sub", text: f.title }),
+        el("div", { class: "pg-sub", text: "tier " + f.tier + " · " + f.files.join(", ")
+          + " · " + f.lines + " line(s)" }),
+        el("span", { class: "pg-badge", text: f.route === "ai" ? "AI approver" : "a person" }),
+        el("ul", {}, reasons.map(function (x) { return el("li", { text: x }); }))]);
+    })));
+    if (r.merge_check) {
+      out.appendChild(mergeNote("CI on keelspec/" + r.merge_check.feature + ":", r.merge_check));
+      if (r.tamper) out.appendChild(mergeNote("After one more commit to "
+        + r.tamper.file + ":", r.tamper));
+    } else {
+      out.appendChild(el("p", { class: "pg-note", text: "Nothing was AI-approved, so there "
+        + "is no branch for merge-check to wave through. Every pull request waits for a person." }));
+    }
+    var more = function (title, text, open) {
+      var d = el("details", { class: "pg-more" }, [el("summary", { text: title }),
+        el("pre", { class: "pg-pre", text: text })]);
+      if (open) d.open = true;
+      return d;
+    };
+    out.appendChild(more("The ledger (keelspec line)", r.ledger || ""));
+    out.appendChild(more("The config these settings wrote", r.config || ""));
+    out.appendChild(more("What kaizen suggests", r.kaizen || ""));
+    out.appendChild(more("Every command and its output", (r.transcript || []).map(function (t) {
+      return "$ " + t.command + "\n" + (t.output || "").trim();
+    }).join("\n\n")));
+    if (typeof r.runs_left === "number")
+      out.appendChild(el("p", { class: "pg-sub", text: r.runs_left + " factory run(s) left today." }));
+  }
+
+  function runFactory() {
+    var btn = $("pg-factory-run"), out = $("pg-factory-out");
+    busy(btn, true);
+    note(out, "Running three features down the line, each in its own worktree…");
+    api("POST", "factory", { settings: factorySettings() }).then(drawFactory)
+      .catch(function (e) { note(out, e.message, "bad"); })
+      .then(function () { busy(btn, false); });
+  }
+
+  function showTab(name) {
+    ["agents", "factory"].forEach(function (t) {
+      $("pg-tab-" + t).setAttribute("aria-selected", String(t === name));
+      $("pg-view-" + t).hidden = t !== name;
+    });
+  }
+
   /* ── start ────────────────────────────────────────────────────────────── */
   function loadConfig() {
     return api("GET", "config").then(function (c) {
@@ -456,6 +554,14 @@
   }
 
   function start() {
+    $("pg-tab-agents").addEventListener("click", function () {
+      showTab("agents"); history.replaceState(null, "", location.pathname); });
+    $("pg-tab-factory").addEventListener("click", function () {
+      showTab("factory"); history.replaceState(null, "", "#factory"); });
+    $("pg-factory-form").addEventListener("submit", function (e) { e.preventDefault(); });
+    $("pg-factory-run").addEventListener("click", runFactory);
+    $("pg-factory-defaults").addEventListener("click", factoryDefaults);
+    if (location.hash === "#factory") showTab("factory");
     $("pg-editor").addEventListener("input", function () { state.dirty = true; });
     $("pg-save").addEventListener("click", save);
     $("pg-new").addEventListener("click", newFile);
