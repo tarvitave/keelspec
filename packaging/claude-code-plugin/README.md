@@ -14,11 +14,15 @@ A Claude Code plugin that brings KeelSpec's gate into the editing loop:
 
 ## Install
 
-KeelSpec itself comes from PyPI. The plugin calls it, so install it first:
+KeelSpec itself comes from PyPI. The plugin calls it, and its MCP server needs the
+`mcp` extra, so install that first:
 
 ```bash
-pip install keelspec
+pip install 'keelspec[mcp]'
 ```
+
+With plain `keelspec`, the server stops at start-up with "keelspec mcp needs the MCP
+extra", and Claude Code shows only "Connection closed".
 
 Then, in Claude Code:
 
@@ -29,6 +33,16 @@ Then, in Claude Code:
 
 The hook needs `python` on your PATH. It is standard library only and never edits a
 file.
+
+**If your project has a plugin** (you build with `keelspec -p product_hooks.py`), name
+it in `product.config.yaml` so the hook and the MCP server load it too:
+
+```yaml
+plugin: product_hooks.py      # a module, or a .py path relative to this file
+```
+
+Without it they validate without your plugin: its checks don't run, and a bundle your
+plugin enriched looks stale (`PAC-060`). This needs KeelSpec 1.1.1 or later.
 
 ## What it does not do
 

@@ -63,7 +63,7 @@ def main() -> int:
                               env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     except (OSError, subprocess.TimeoutExpired) as exc:
         print(f"keelspec validate could not run ({exc}); is keelspec installed? "
-              "pip install keelspec", file=sys.stderr)
+              "pip install 'keelspec[mcp]'", file=sys.stderr)
         return 1
     if proc.returncode == 0:
         return 0

@@ -381,7 +381,8 @@ waits for a person, with the reasons on the run. `--branch` puts the change and 
 record on `keelspec/<id>`; `merge-check` re-derives every condition from the pull
 request, so a commit pushed after approval goes back to a person. Use GitHub's
 merge queue for the combined-code check. See [docs/factory.md](docs/factory.md),
-including the Claude Code plugin (`/plugin marketplace add tarvitave/keelspec`).
+including the Claude Code plugin (`pip install 'keelspec[mcp]'`, then
+`/plugin marketplace add tarvitave/keelspec`).
 
 ### What the line has been doing
 
@@ -593,6 +594,11 @@ Each entry under `types`:
 
 Optional, at the top level:
 
+- **`plugin`** — the project's plugin: a module name, or a `.py` path relative to the
+  config file's directory. Every command loads it unless `-p` names another, and so do
+  the Claude Code hook, `keelspec mcp`, `keelspec ui` and `keelspec lsp`. A project that
+  has a plugin should set it: without it, anything that runs a bare `keelspec validate`
+  checks the bundle without the plugin's fields and reports a false `PAC-060`.
 - **`delivery`** — the risk model `keelspec orchestrate` applies.
   **`risk_factors`** maps a field to the score each of its values adds; **`tiers`**
   lists `{name, min_score, approvers, lenses, clean, max_repair, independent_critic}`,
@@ -633,9 +639,12 @@ def register(reg):
     reg.extra_output("build/catalogue.json", render_catalogue)  # staleness-gated too
 ```
 
-```bash
-keelspec -p product_hooks.py validate
+```yaml
+# product.config.yaml
+plugin: product_hooks.py      # relative to this file; every command loads it
 ```
+
+`keelspec -p product_hooks.py validate` still works, and `-p` wins over the config.
 
 ## Start a new repo in one command
 
@@ -662,7 +671,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tarvitave/keelspec@v1.1.0
+      - uses: tarvitave/keelspec@v1.1.1
         with:
           config: product.config.yaml     # optional (default)
           plugin: product_hooks.py         # optional project checks

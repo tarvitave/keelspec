@@ -75,7 +75,7 @@ merge-check: needs a person's review
   - file(s) changed after approval: src/receipts.py
 ''',
     '''
-pip install -e ".[runtime]"            # from a clone, until 1.1 is on PyPI
+pip install "keelspec[runtime]"
 npm install -g @anthropic-ai/claude-code   # or Codex; or use the built-in builder
 export ANTHROPIC_API_KEY=...           # the critics, Triage and the AI approver
 ''',
@@ -133,6 +133,7 @@ keelspec line --reviewed FEAT-fx-rounding --by "Dana Ops"
 keelspec kaizen                      # .keelspec/kaizen.md: what keeps going wrong
 ''',
     '''
+pip install "keelspec[mcp]"          # the MCP server needs the extra
 /plugin marketplace add tarvitave/keelspec
 /plugin install keelspec@keelspec
 ''',
@@ -232,7 +233,9 @@ made", is for you, and regenerating the file keeps it.</p>
 {C[8]}
 <p>The plugin runs <code>keelspec validate</code> after every spec edit and feeds the
 findings back to Claude. It also adds the product graph over MCP and two skills:
-<code>/keelspec:write-spec</code> and <code>/keelspec:run-line</code>.</p>
+<code>/keelspec:write-spec</code> and <code>/keelspec:run-line</code>. If your project
+builds with <code>-p</code>, set <code>plugin:</code> in <code>product.config.yaml</code>
+so the hook and the MCP server load the same plugin.</p>
 
 <h2>What it does not do</h2>
 <ul>
