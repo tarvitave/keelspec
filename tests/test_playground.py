@@ -274,3 +274,18 @@ def test_factory_refuses_bad_settings_and_is_limited(play, monkeypatch):
     assert c.post("/api/play/factory", json={"settings": {}}).status_code == 503
     monkeypatch.setattr(play, "FACTORY_PER_DAY", 1)
     assert c.post("/api/play/factory", json={"settings": {}}).status_code == 429
+
+
+def test_the_factory_demo_is_found_where_the_image_puts_the_worker(monkeypatch, tmp_path):
+    """In the image the worker is /app/worker.py: no grandparent directory. Looking
+    for the repository's copy must not crash before /app/factory-demo is tried."""
+    image = tmp_path / "factory-demo"
+    image.mkdir()
+    (image / "factory_demo.py").write_text("")
+    monkeypatch.setattr(worker, "__file__", "/worker.py")
+    monkeypatch.setenv("PLAYGROUND_FACTORY", str(image))
+    assert worker._factory_dir() == image
+    monkeypatch.delenv("PLAYGROUND_FACTORY")
+    if not pathlib.Path("/app/factory-demo/factory_demo.py").exists():
+        with pytest.raises(FileNotFoundError):
+            worker._factory_dir()

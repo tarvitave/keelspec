@@ -234,9 +234,15 @@ def status(root: pathlib.Path, run_id: str) -> dict:
 
 # ── the factory ──────────────────────────────────────────────────────────────
 def _factory_dir() -> pathlib.Path:
-    """Where factory_demo.py is: baked into the image, or the repository's copy."""
-    for d in (os.environ.get("PLAYGROUND_FACTORY", ""), "/app/factory-demo",
-              str(pathlib.Path(__file__).resolve().parents[2] / "examples" / "factory-demo")):
+    """Where factory_demo.py is: baked into the image, or the repository's copy.
+
+    In the image this file is /app/worker.py, which has no grandparent directory, so
+    the repository's path is only worked out when there is one."""
+    here = pathlib.Path(__file__).resolve()
+    candidates = [os.environ.get("PLAYGROUND_FACTORY", ""), "/app/factory-demo"]
+    if len(here.parents) > 2:
+        candidates.append(str(here.parents[2] / "examples" / "factory-demo"))
+    for d in candidates:
         if d and (pathlib.Path(d) / "factory_demo.py").exists():
             return pathlib.Path(d)
     raise FileNotFoundError("factory_demo.py is not installed")
