@@ -24,6 +24,15 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added (site)
+
+- **The playground's factory tab, `keelspec.com/playground.html#factory`.** Visitors
+  change each feature's risk, AI approval for the low-risk tier, `max_diff_lines`, the
+  escalation paths and the approver's answer, then run the factory line over a real git
+  repository on the server and see who approves each change and why, plus merge-check
+  before and after a post-approval commit. No model is called. The demo moved into
+  `examples/factory-demo/factory_demo.py`, which `run_demo.py` and the playground share.
+
 ## [1.1.0] — 2026-12-07
 
 ### Added

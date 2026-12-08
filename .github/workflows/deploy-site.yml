@@ -57,6 +57,8 @@ jobs:
           cp -r keelspec pyproject.toml README.md LICENSE site/playground/src/
           cp -r examples/payments-exceptions site/playground/src/example
           rm -rf site/playground/src/example/.keelspec
+          mkdir -p site/playground/src/factory-demo
+          cp examples/factory-demo/factory_demo.py site/playground/src/factory-demo/
 
       - name: Sync site
         run: |

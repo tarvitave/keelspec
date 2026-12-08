@@ -224,3 +224,53 @@ def test_runs_are_limited_per_day_by_email_and_by_ip(play, monkeypatch):
 def test_validate_through_the_service(play):
     c = _client(play)
     assert c.post("/api/play/validate").json()["result"] == "pass"
+
+
+# ── the factory tab ──────────────────────────────────────────────────────────
+def _factory_demo():
+    sys.path.insert(0, str(REPO / "examples" / "factory-demo"))
+    import factory_demo
+    return factory_demo
+
+
+def test_factory_settings_are_values_never_commands():
+    fd = _factory_demo()
+    settings, errors = fd.check({})
+    assert errors == [] and settings == fd.DEFAULTS
+    _, errors = fd.check({"escalate": ["../etc/**"], "risk": {"FEAT-x": "low"},
+                          "max_diff_lines": True, "approver": "maybe", "checks": "rm -rf /"})
+    assert len(errors) == 5
+    assert fd.check({"escalate": ["a;b"]})[1] and fd.check({"escalate": ["x"] * 7})[1]
+    # the config is written here, and its commands are fixed whatever the settings
+    text = fd.config_text(fd.check({"escalate": ["infra/**"], "ai_approval": False})[0])
+    assert 'paths: ["infra/**"]' in text and "ai_approval: false" in text
+    assert "fast: python -m compileall -q src" in text
+
+
+@needs_fastapi
+def test_factory_runs_the_line_through_the_service(play):
+    c = _client(play)
+    r = c.post("/api/play/factory", json={"settings": {}})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    routes = {f["feature"]: f["route"] for f in out["features"]}
+    assert routes == {"FEAT-copy-fix": "ai", "FEAT-fx-rounding": "human",
+                      "FEAT-card-limits": "human"}
+    assert out["merge_check"]["ok"] is True
+    assert out["tamper"]["ok"] is False
+    assert "changed after approval" in " ".join(out["tamper"]["reasons"])
+    assert out["runs_left"] == play.FACTORY_PER_DAY - 1
+    # no temporary directory leaks into what the page shows
+    assert "keelspec-factory-demo-" not in json.dumps(out["transcript"])
+
+
+@needs_fastapi
+def test_factory_refuses_bad_settings_and_is_limited(play, monkeypatch):
+    c = _client(play)
+    r = c.post("/api/play/factory", json={"settings": {"escalate": ["../x"]}})
+    assert r.status_code == 422 and "escalate" in r.json()["detail"]
+    while play._factory_slots.acquire(blocking=False):
+        pass
+    assert c.post("/api/play/factory", json={"settings": {}}).status_code == 503
+    monkeypatch.setattr(play, "FACTORY_PER_DAY", 1)
+    assert c.post("/api/play/factory", json={"settings": {}}).status_code == 429

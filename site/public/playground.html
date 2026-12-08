@@ -129,8 +129,41 @@
 .pg-gate input[type=email] { width: 100%; box-sizing: border-box; font: 1rem var(--body);
   padding: .6rem; border: var(--bd-thin); border-radius: var(--r-sm); margin: .6rem 0; }
 .pg-hp { position: absolute; left: -9999px; }
+.pg-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.4rem; }
+.pg-tab { font: 700 1rem var(--body); padding: .55rem 1.1rem; border: var(--bd);
+  border-radius: 999px; background: var(--paper); cursor: pointer; color: var(--ink); }
+.pg-tab[aria-selected=true] { background: var(--yellow); box-shadow: var(--sh-sm); }
+.pg-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1rem 1.6rem; margin: .4rem 0 0; }
+.pg-form fieldset { border: var(--bd-thin); border-radius: var(--r-sm); padding: .6rem .9rem .8rem;
+  margin: 0; }
+.pg-form legend { font: 700 .78rem var(--mono); text-transform: uppercase; letter-spacing: .05em;
+  padding: 0 .3rem; }
+.pg-form label { display: flex; gap: .5rem; align-items: center; margin: .35rem 0;
+  font-size: .92rem; }
+.pg-form select, .pg-form input[type=number] { font: .92rem var(--body); padding: .25rem .4rem;
+  border: var(--bd-thin); border-radius: 6px; }
+.pg-form input[type=number] { width: 6rem; }
+.pg-form textarea { width: 100%; box-sizing: border-box; min-height: 4.6rem;
+  font: .84rem/1.45 var(--mono); padding: .4rem; border: var(--bd-thin); border-radius: 6px; }
+.pg-feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: .9rem; margin: 1rem 0; }
+.pg-feat { border: var(--bd); border-radius: var(--r-sm); padding: .8rem .9rem;
+  background: var(--paper); box-shadow: var(--sh-xs); }
+.pg-feat.ai { border-color: var(--green); background: #eafaf3; }
+.pg-feat h3 { font: 700 .95rem var(--mono); margin: 0 0 .15rem; overflow-wrap: anywhere; }
+.pg-feat ul { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .88rem; }
+.pg-badge { display: inline-block; font: 700 .72rem var(--mono); text-transform: uppercase;
+  letter-spacing: .05em; padding: .15rem .5rem; border-radius: 6px; border: 2px solid var(--ink);
+  margin: .35rem 0 0; background: var(--cream); }
+.pg-feat.ai .pg-badge { background: var(--green); color: #fff; }
+.pg-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow: auto;
+  background: #fffdf5; border: var(--bd-thin); border-radius: var(--r-sm); padding: .7rem;
+  font-size: .78rem; margin: .4rem 0 0; }
+.pg-more { margin: .7rem 0 0; }
+.pg-more summary { cursor: pointer; font-weight: 600; }
 </style>
-<script src="/playground.js?v=c11b5cde44" defer></script>
+<script src="/playground.js?v=cdfa3a50a6" defer></script>
 </head>
 <body>
 <header class="nav">
@@ -168,12 +201,70 @@
     </ol>
     <p class="pg-sub" style="margin-top:1rem">The data is synthetic and no money can move.
     Your copy is private to your browser and is deleted after 24 hours.
-    New to KeelSpec? <a href="/get-started.html">The walkthrough</a> explains every part.</p>
+    New to KeelSpec? <a href="/get-started.html">The walkthrough</a> explains every part.
+    To see AI approval of low-risk changes, open the factory tab below.</p>
   </div>
 </section>
 
 <section class="section" style="padding-top:1rem">
 <div class="wrap">
+  <div class="pg-tabs" role="tablist" aria-label="What to try">
+    <button type="button" class="pg-tab" role="tab" id="pg-tab-agents" aria-selected="true"
+      aria-controls="pg-view-agents">Governed agents</button>
+    <button type="button" class="pg-tab" role="tab" id="pg-tab-factory" aria-selected="false"
+      aria-controls="pg-view-factory">The factory: AI approval</button>
+  </div>
+
+  <div id="pg-view-factory" role="tabpanel" aria-labelledby="pg-tab-factory" hidden>
+  <div class="pg-panel">
+    <h2>The factory line</h2>
+    <p class="pg-intro">Three features go down KeelSpec's line together, each in its own git
+    worktree. For each proposed change, deterministic checks decide whether the AI approver
+    may even be asked; anything they find goes to a person. Change the settings, run the
+    line, and see who approves what, and why. Then CI's <code>merge-check</code> re-checks
+    the AI-approved branch, before and after someone pushes to it.</p>
+    <form id="pg-factory-form" class="pg-form">
+      <fieldset>
+        <legend>The features' risk</legend>
+        <label><select id="pg-f-copy"><option value="low">low</option>
+          <option value="high">high</option></select> Copy fix in receipts</label>
+        <label><select id="pg-f-fx"><option value="low">low</option>
+          <option value="high">high</option></select> FX rounding (src/payments/)</label>
+        <label><select id="pg-f-cards"><option value="low">low</option>
+          <option value="high" selected>high</option></select> Card spending limit</label>
+        <label><input type="checkbox" id="pg-f-dep"> Copy fix also bumps a dependency</label>
+      </fieldset>
+      <fieldset>
+        <legend>The policy (product.config.yaml)</legend>
+        <label><input type="checkbox" id="pg-f-ai" checked> Low-risk tier allows AI approval</label>
+        <label>Most changed lines <input type="number" id="pg-f-max" min="1" max="1000"
+          value="300"></label>
+        <label for="pg-f-esc" style="display:block">Escalate these paths to a person
+          (one per line)</label>
+        <textarea id="pg-f-esc" spellcheck="false">src/payments/**</textarea>
+      </fieldset>
+      <fieldset>
+        <legend>The approver and CI</legend>
+        <label><select id="pg-f-approver"><option value="yes">says yes</option>
+          <option value="no">says no</option></select> when the AI approver is asked</label>
+        <label><input type="checkbox" id="pg-f-tamper" checked> After approval, push one
+          more commit to the branch</label>
+        <p class="pg-sub">Dependency manifests, migrations, infrastructure, CI, credentials
+        and agent configuration always escalate, whatever you set here.</p>
+      </fieldset>
+    </form>
+    <div class="pg-buttons">
+      <button type="button" class="btn btn-primary" id="pg-factory-run">Run the line</button>
+      <button type="button" class="btn" id="pg-factory-defaults">Back to the defaults</button>
+    </div>
+    <p class="pg-sub">No model is called, so there is no cost and no email. The builder,
+    critics and approver are scripted; the checks that decide the route are the real
+    KeelSpec code, running on a real git repository. A run takes about ten seconds.</p>
+    <div id="pg-factory-out"></div>
+  </div>
+  </div>
+
+  <div id="pg-view-agents" role="tabpanel" aria-labelledby="pg-tab-agents">
   <p id="pg-loading" class="pg-note">Starting your copy of the example…</p>
   <noscript><p class="pg-note bad">The playground needs JavaScript.</p></noscript>
 
@@ -250,6 +341,7 @@
     <div id="pg-extra"></div>
   </div>
 
+  </div>
   </div>
 </div>
 </section>

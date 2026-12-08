@@ -44,6 +44,9 @@ RUNS_PER_DAY = int(os.getenv("PLAYGROUND_RUNS_PER_DAY", "2"))
 MAX_LIVE = int(os.getenv("PLAYGROUND_MAX_LIVE", "4"))
 RUN_SECONDS = int(os.getenv("PLAYGROUND_RUN_SECONDS", "150"))
 ACTION_SECONDS = int(os.getenv("PLAYGROUND_ACTION_SECONDS", "40"))
+FACTORY_SECONDS = int(os.getenv("PLAYGROUND_FACTORY_SECONDS", "55"))   # the API proxy waits 60 s
+FACTORY_PER_DAY = int(os.getenv("PLAYGROUND_FACTORY_PER_DAY", "30"))
+FACTORY_LIVE = int(os.getenv("PLAYGROUND_FACTORY_LIVE", "2"))
 SESSION_HOURS = 24
 MAX_SESSIONS = int(os.getenv("PLAYGROUND_MAX_SESSIONS", "400"))
 MAX_FILE_BYTES = 32 * 1024
@@ -60,6 +63,7 @@ AGENT_RUN = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 COOKIE = "play_sid"
 
 _lock = threading.Lock()
+_factory_slots = threading.BoundedSemaphore(FACTORY_LIVE)
 _live: dict[str, dict] = {}       # run id -> {proc, session, started}
 
 
@@ -76,11 +80,11 @@ def _today() -> str:
     return time.strftime("%Y-%m-%d", time.gmtime())
 
 
-def runs_left(who: list[str]) -> int:
+def runs_left(who: list[str], per_day: int = RUNS_PER_DAY) -> int:
     with _db() as conn:
         used = [conn.execute("SELECT n FROM runs WHERE day=? AND who=?", (_today(), w)).fetchone()
                 for w in who]
-    return max(0, RUNS_PER_DAY - max([u[0] if u else 0 for u in used] or [0]))
+    return max(0, per_day - max([u[0] if u else 0 for u in used] or [0]))
 
 
 def count_run(who: list[str]) -> None:
@@ -452,3 +456,43 @@ def decide(run_id: str, body: Decision, request: Request,
             raise HTTPException(409, str(exc).strip("'\"")) from None
         start_worker(root, run_id, ["resume", str(root), run_id])
     return {"ok": True, "status": req["status"]}
+
+
+# ── the factory ──────────────────────────────────────────────────────────────
+# The factory line over a throwaway repository, with the visitor's settings. It
+# needs no session and no email: no model is called. Each run takes a CPU for
+# several seconds, so runs are capped per IP per day and at FACTORY_LIVE at once.
+class FactoryRun(BaseModel):
+    settings: dict = Field(default_factory=dict)
+
+
+@app.post("/api/play/factory")
+def factory(body: FactoryRun, x_play_ip: str = Header(default="")) -> dict:
+    settings = json.dumps(body.settings)
+    if len(settings) > 4000:
+        raise HTTPException(422, "those settings are too long")
+    who = [f"f:{x_play_ip}"] if x_play_ip else ["f:unknown"]
+    if runs_left(who, FACTORY_PER_DAY) <= 0:
+        raise HTTPException(429, f"that is today's {FACTORY_PER_DAY} factory runs; "
+                                 "come back tomorrow")
+    if not _factory_slots.acquire(blocking=False):
+        raise HTTPException(503, "the factory is busy; try again in a few seconds")
+    try:
+        count_run(who)
+        DATA.mkdir(parents=True, exist_ok=True)
+        try:
+            done = subprocess.run([sys.executable, str(HERE / "worker.py"), "factory",
+                                   str(DATA), settings], capture_output=True, text=True,
+                                  timeout=FACTORY_SECONDS, env=_env(False), cwd=DATA)
+        except subprocess.TimeoutExpired:
+            raise HTTPException(504, f"the line took longer than {FACTORY_SECONDS} s") from None
+    finally:
+        _factory_slots.release()
+    try:
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise HTTPException(500, f"the factory failed: {done.stderr.strip()[-600:]}") from None
+    if "refused" in out:
+        raise HTTPException(422, out["refused"])
+    out["runs_left"] = runs_left(who, FACTORY_PER_DAY)
+    return out

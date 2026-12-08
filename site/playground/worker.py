@@ -232,8 +232,40 @@ def status(root: pathlib.Path, run_id: str) -> dict:
     return rec
 
 
+# ── the factory ──────────────────────────────────────────────────────────────
+def _factory_dir() -> pathlib.Path:
+    """Where factory_demo.py is: baked into the image, or the repository's copy."""
+    for d in (os.environ.get("PLAYGROUND_FACTORY", ""), "/app/factory-demo",
+              str(pathlib.Path(__file__).resolve().parents[2] / "examples" / "factory-demo")):
+        if d and (pathlib.Path(d) / "factory_demo.py").exists():
+            return pathlib.Path(d)
+    raise FileNotFoundError("factory_demo.py is not installed")
+
+
+def factory(settings: Any) -> dict:
+    """One run of the factory line with a visitor's settings.
+
+    The settings are values, never commands: factory_demo checks every one and
+    writes the config itself. The builder, critics and approver are scripted, so no
+    model is called and no key is needed.
+    """
+    sys.path.insert(0, str(_factory_dir()))
+    import factory_demo
+    _, errors = factory_demo.check(settings)
+    if errors:
+        return {"refused": "; ".join(errors)}
+    return factory_demo.run(settings)
+
+
 def main(argv: list[str]) -> int:
     action, root = argv[0], pathlib.Path(argv[1]).resolve()
+    if action == "factory":
+        try:
+            settings = json.loads(argv[2])
+        except (IndexError, ValueError):
+            settings = None
+        print(json.dumps(factory(settings), default=str))
+        return 0
     if action == "validate":
         out = validate(root)
     elif action == "simulate":

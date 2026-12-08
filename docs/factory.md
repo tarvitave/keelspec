@@ -7,7 +7,9 @@ by an agent for low-risk work, a merge path through CI, and a log of what the li
 keeps getting wrong.
 
 To see it without an API key: `python examples/factory-demo/run_demo.py`. It runs
-three features through the real code with scripted models, in about a minute. The
+three features through the real code with scripted models, in under a minute. The
+same demo runs in the browser, with your settings, in the
+[playground's factory tab](https://keelspec.com/playground.html#factory). The
 walkthrough is at [keelspec.com/factory.html](https://keelspec.com/factory.html).
 
 ## The rule this page changes, and the one it keeps

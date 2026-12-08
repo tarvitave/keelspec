@@ -165,7 +165,12 @@ whatever its tier says. So does anything over the size limit.</p>
 
 <h2>See it in one minute, offline</h2>
 
-<p>The repository has a demo that needs no API key and calls no model. It builds a small
+<p><strong>Try it in your browser:</strong> the <a href="/playground.html#factory">factory
+tab in the playground</a> runs this demo on our server with your settings. Change a
+feature's risk, the size limit or the escalation paths, make the approver say no, and see
+who approves what, and why.</p>
+
+<p>The repository has the same demo that needs no API key and calls no model. It builds a small
 git repository in a temporary directory, with three ready features, and runs the real
 code over it: worktrees, the change review, escalation rules, your checks, AI approval,
 branches, the ledger, merge-check and kaizen. Only the models are scripted. The builder
@@ -250,5 +255,5 @@ after each step they take.</li>
 </ul>
 
 <p>More detail: <a href="https://github.com/tarvitave/keelspec/blob/main/docs/factory.md">docs/factory.md</a>.
-To try the governed-agent side live, open the <a href="/playground.html">playground</a>.</p>
+To try it live, open the <a href="/playground.html#factory">playground's factory tab</a>.</p>
 """
