@@ -20,6 +20,9 @@ from collections import Counter
 
 PUBLIC = pathlib.Path(__file__).resolve().parent.parent / "public"
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from stations import STATIONS  # noqa: E402  (the roster the rail is built from)
+
 # Tags that never close, so an unbalanced-tag check must not expect them to.
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
         "meta", "param", "source", "track", "wbr"}
@@ -36,6 +39,7 @@ CODES = {
     "SITE-040": "page has no <title>",
     "SITE-041": "page does not have exactly one <h1>",
     "SITE-050": "page has no markdown rendition for agents",
+    "SITE-060": "sitemap.xml is out of date (run: python tools/render_sitemap.py)",
 }
 
 
@@ -131,9 +135,10 @@ def check_page(path: pathlib.Path) -> list[tuple[str, str]]:
 
     # The homepage rail holds the roster twice only at runtime (JS clones it for the
     # loop); the served HTML must contain exactly one set.
-    if rel == "/index.html" and parser.stations_in_rail != 11:
+    if rel == "/index.html" and parser.stations_in_rail != len(STATIONS):
         out.append(("SITE-011",
-                    f"{rel}: {parser.stations_in_rail} station cards in the rail, expected 11"))
+                    f"{rel}: {parser.stations_in_rail} station cards in the rail, "
+                    f"expected {len(STATIONS)}"))
 
     dupes = [href for href, n in Counter(parser.nav_links).items() if n > 1 and href]
     for href in dupes:
@@ -165,6 +170,10 @@ def main() -> int:
     findings: list[tuple[str, str]] = []
     for page in pages:
         findings += check_page(page)
+    from render_sitemap import render as render_sitemap
+    sitemap = PUBLIC / "sitemap.xml"
+    if not sitemap.exists() or sitemap.read_text(encoding="utf-8") != render_sitemap(PUBLIC):
+        findings.append(("SITE-060", "sitemap.xml"))
 
     if findings:
         print(f"SITE CHECK FAILED — {len(findings)} finding(s) across {len(pages)} page(s)\n")

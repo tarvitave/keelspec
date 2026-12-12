@@ -1,21 +1,213 @@
 ---
-title: KeelSpec — A workforce builds it. A gate judges it.
-description: Product intent as versioned source, a workforce of agents building against it, and a deterministic PAC-NNN gate that judges every pull request. Agents propose, gates enforce, a human merges.
+title: KeelSpec — The gate for software factories
+description: Bring any agent fleet. KeelSpec keeps product intent as typed, versioned source, gates every pull request with a deterministic check that calls no model, and records evidence you can verify. Agents propose, gates enforce, a human merges.
 url: https://keelspec.com/
 ---
-The line — six agent stations, two human gates, three deterministic
+The line — seven agent stations, two human gates, three deterministic
 
-# A workforce builds it. A gate judges it.
+# The gate for software factories.
 
-Product intent lives as **versioned source**. A team of agents builds
- against it. Then a deterministic gate judges the result — the same
- `PAC-NNN` rubric on every pull request,
- including an agent's own. Agents propose, gates enforce, a human merges.
+Bring any agent fleet: Claude Code, Codex, Devin, Copilot.
+ **KeelSpec decides what merges.** Its gate calls no model and belongs
+ to no agent vendor, so it can check all of them. Devin can't credibly check Devin,
+ and Factory can't check Factory.
 
-## You wrote it down, but…
+Agents propose, gates enforce, a human merges.
 
-Every team has the documents. Almost no team has a mechanism that
- notices when they stop being true.
+## Spec. Any agent. Gate.
+
+KeelSpec owns the three things a builder should not own about its own
+ work: the intent it is judged against, the check that judges it, and the record of
+ what passed.
+
+1. 01
+ The spec
+ Typed product intent, in your repo.
+ Features, rules, decisions, whatever types you declare: markdown with typed frontmatter,
+ validated as a graph and compiled into a committed bundle. Open questions stop the
+ line before design, and named roles accept the spec.
+ `PAC-060` fails the build when the committed bundle
+ drifts from its sources.
+1. 02
+ Any agent
+ The builder is swappable.
+ Every station runs through one `Runner` seam. The library ships runners
+ for the Anthropic API and for any OpenAI-compatible endpoint, such as your own model
+ gateway, and you can supply your own. A pull request from any agent, or any
+ person, meets the same gate.
+ Roadmap Ready-made
+ adapters for Claude Code, Codex, Devin and Copilot's coding agent.
+1. 03
+ The gate
+ Deterministic first, then a person.
+ `keelspec validate` calls no model. The same tree gets the same
+ `PAC-NNN` verdict on every pull request, and the exit code is the
+ contract. Inside the line, five critics try to refute each change, with an optional
+ sixth on a different model provider.
+ Nothing auto-merges. A human does.
+
+## KeelSpec runs the FastPDLC lifecycle.
+
+Ten stations from a written-down story to production. KeelSpec automates
+ the engineering segment, from understanding the spec to a change that has been built,
+ tested and attacked. Everything after the pull request is a hand-off to the process
+ you already run.
+
+1. ST-01
+ Understand
+ read the graph
+ agent
+1. ST-02
+ Disambiguate
+ human gate
+ human
+1. ST-03
+ Design
+ the Architect
+ agent
+1. ST-04
+ Develop
+ writes code
+ agent**ST-04b** Clean · simplify, not change
+1. ST-05
+ Test
+ coverage, by a separate author
+ agent
+1. ST-06
+ Verify
+ 5 refuting lenses
+ agent**ST-06b** Triage · why it failed
+
+Triage sends only an
+ **implementation** fault back to Develop, within a repair limit. A requirement,
+ design, dependency, environment, model or business-decision fault stops the line
+ for a person.
+
+1. ST-07
+ Assemble
+ Your branch and PR tooling collects the change. The line hands over a report.
+ deterministic
+1. ST-08
+ CI gates
+ Your CI runs `keelspec validate` next to your own tests.
+ deterministic
+1. ST-09
+ Human merge
+ A person merges. KeelSpec never does.
+ human
+1. ST-10
+ Production
+ Your CD and operations. Measured against the outcome the feature traces to.
+ deterministic
+
+The scope is deliberate. See
+ [the lifecycle page](/lifecycle.html) and
+ [AI-GOVERNANCE.md](https://github.com/tarvitave/keelspec/blob/main/AI-GOVERNANCE.md) for what the line does
+ with models and data.
+
+## Five agent critics, each trying to refute the work.
+
+The agent that builds a change does not get to grade it. A separate
+ station attacks the result through five independent lenses, each defaulting to
+ *refuted* unless convinced. Four ask whether the change meets its specification;
+ the fifth asks whether the business process around it survives.
+
+### correctness
+
+Find an input where it does the WRONG thing — and do the tests pass vacuously?
+
+### coverage
+
+Does every acceptance criterion map to a test that would catch its regression?
+
+### security
+
+Payments lens: authz, trust boundaries, injection, PII, secrets, spend / consent.
+
+### reproduce
+
+Ignore the happy path: concurrency, partial failure, retries / idempotency, rollback.
+
+### integrity
+
+Every criterion passes — so which business scenario, exception path or downstream consumer does it still break?
+
+`--cross-provider` adds a verdict from a model outside the builder's family,
+ so it cannot share the builder's blind spots. It sees a diff summary and test notes,
+ **without** product context. If the call fails, it abstains rather than
+ blocking.
+
+## The audit trail an SDLC or model-risk review asks for.
+
+The review starts with
+ *“prove your documented rules matched what you shipped.”* KeelSpec
+ answers with files in your repository, checked by recomputing digests rather than by
+ trusting whoever produced them.
+
+- #
+ **`keelspec evidence`**A content-addressed record: the commit,
+ whether the tree was clean, the tool version, the config, a SHA-256 for every
+ artifact and the bundle, every finding, and the result. Its exit code follows
+ `validate`, so CI gates and records in one step.
+- ✓
+ **`--verify`**Recomputes every digest against the tree. For an
+ old record, check out its commit and run it again: bundles are byte-stable.
+- ✎
+ **Run records and named approvals**Every orchestrated run keeps each
+ station's output, every verdict, the triage cause and the risk tier. Required
+ approvers sign the spec by role, and the commit that fills in the name is the
+ signature.
+
+KeelSpec produces evidence. It does not make you compliant and holds no
+ certification. What the evidence must show is your organisation's policy.
+
+## On top of your agents, not instead of them.
+
+Devin, Factory.ai, Claude Code, Codex and Copilot's coding agent build
+ software. KeelSpec does not compete with them on building. It is the part a builder
+ cannot credibly supply for itself: a check it does not control.
+
+### Your agent fleet brings
+
+- The builder, and whatever runs it: sandboxes, parallel runs, IDE and chat
+ integrations, ticket intake.
+- Its own review and testing, if you use them.
+- Its own pricing, hosting and enterprise terms.
+
+### KeelSpec adds
+
+- Typed, versioned intent the change is judged against, with `PAC-060`
+ on drift.
+- A gate that calls no model and belongs to no agent vendor or model provider.
+- Five refuting critics, an optional sixth on a different model provider, and
+ triage before repair.
+- Evidence records that are verified by recomputation.
+- All of it in your repo and your CI: `pip install keelspec`, a GitHub
+ Action, Apache-2.0.
+
+### KeelSpec does not
+
+- Run agents in managed sandboxes or in the cloud.
+- Replace your CI, CD or change management. ST-07 to ST-10 are hand-offs.
+- Provide SSO, or hold SOC 2 or any other certification.
+- Merge anything.
+
+Not built yet: ready-made builder adapters for Claude Code, Codex, Devin and Copilot's
+ coding agent, and intake that turns GitHub Issues, Linear or Jira tickets into feature
+ files with acceptance criteria. Today, `keelspec runs` already reports
+ first-pass rate and refutations by lens.
+
+## The only product gate at a payments platform.
+
+KeelSpec is the product-as-code engine of the
+ **pharthing / KibiPay** payments platform. It was extracted from a working
+ system so other teams could use it.
+
+pharthing's CI runs **keelspec validate** as its sole product gate, through
+ a plugin that adds its domain checks. A **byte-identical parity test** proves
+ the extracted engine produces exactly the bundle the in-house one did.
+
+[Read the case study](/blog/payments-case-study.html)
 
 ## Declare it. Author it. Gate it.
 
@@ -72,7 +264,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tarvitave/keelspec@v0.2.0
+      - uses: tarvitave/keelspec@v1.1.1
         with:
           config: product.config.yaml
           plugin: product_hooks.py
@@ -119,34 +311,6 @@ The committed bundle no longer matches the artifacts that produced it.
 
 Plugin outputs are staleness-gated too, so a generated catalogue or a runtime
  manifest can never quietly fall behind.
-
-## Four agent critics, each trying to refute the work.
-
-The agent that builds a change does not get to grade it. A separate
- station attacks the result through four independent lenses, on a different provider
- — so the critic cannot share the builder's blind spots. Diversity is a
- correctness lever, not a nicety.
-
-### correctness
-
-Find an input where it does the WRONG thing — and do the tests pass vacuously?
-
-### coverage
-
-Does every acceptance criterion map to a test that would catch its regression?
-
-### security
-
-Payments lens: authz, trust boundaries, injection, PII, secrets, spend / consent.
-
-### reproduce
-
-Ignore the happy path: concurrency, partial failure, retries / idempotency, rollback.
-
-Provenance is not correctness. Knowing which agent wrote a line tells you nothing
- about whether the line is right — so **correctness is stacked on top, in
- depth**: an adversarial test station, four refuting lenses, then a deterministic
- gate, then a human.
 
 ## Life of a pull request.
 
@@ -229,18 +393,6 @@ def register(reg):
 
     reg.extra_output("build/catalogue.json", render)
 ```
-
-## Extracted from a payments platform, not a demo.
-
-KeelSpec is the product-as-code engine of the
- **pharthing / KibiPay** payments platform. It was pulled out of a
- working system so any team could use it.
-
-pharthing's CI runs **keelspec validate** as its sole product gate,
- via a plugin that adds its domain-specific checks. A
- **byte-identical parity test** proves the extracted engine produces
- exactly the bundle the original in-house one did — nothing was lost on the way out.
- That's the plugin system, doing real work, in production.
 
 ## A valid product-as-code repo on its first commit.
 

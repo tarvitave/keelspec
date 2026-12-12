@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How KeelSpec compares — KeelSpec</title>
+<meta name="description" content="Where KeelSpec sits beside agent platforms, AI governance tools, guardrails, MCP gateways, agent frameworks and spec-driven development tools.">
+<link rel="canonical" href="https://keelspec.com/compare.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How KeelSpec compares — KeelSpec">
+<meta property="og:description" content="Where KeelSpec sits beside agent platforms, AI governance tools, guardrails, MCP gateways, agent frameworks and spec-driven development tools.">
+<meta property="og:url" content="https://keelspec.com/compare.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://keelspec.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23191919'/><path d='M10.5 21.5 L17 28 L29.5 12.5' fill='none' stroke='%23fbcc00' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10.5' cy='21.5' r='3.6' fill='%23fff'/><circle cx='29.5' cy='12.5' r='3.6' fill='%2300b67a'/></svg>">
+<link rel="stylesheet" href="/styles.css?v=f9c77a8a25">
+<link rel="stylesheet" href="/blog.css?v=e639f00043">
+
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+    <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span></button>
+    <nav class="nav-links" id="navLinks">
+      <a href="/#how">How it works</a>
+      <a href="/lifecycle.html">Lifecycle</a>
+      <a href="/get-started.html">Demo</a>
+      <a href="/playground.html">Playground</a>
+      <a href="/factory.html">Factory</a>
+      <a href="/#diagnostics">Diagnostics</a>
+      <a href="/blog/">Blog</a>
+      <a href="/#faq">FAQ</a>
+      <a href="https://github.com/tarvitave/keelspec">GitHub</a>
+      <a class="btn btn-primary nav-cta" href="/#start">Get started</a>
+    </nav>
+  </div>
+</header>
+<main class="section">
+  <div class="wrap prose">
+    
+<span class="eyebrow">How it compares</span>
+<h1>A governance layer, not another agent platform</h1>
+<p class="updated">Checked against each vendor's public pages on 2 December 2026. Products
+change quickly; if something here is out of date, please
+<a href="https://github.com/tarvitave/keelspec/issues">open an issue</a> and we will
+correct it.</p>
+
+<p>KeelSpec does not host agents, run voice or chat channels, or hold credentials.
+It is an open-source (Apache-2.0) tool you run yourself, and it does three jobs.
+It keeps the definition of your agents, their tools, policies, workflows and test
+scenarios as typed files in your own git repository. It checks them in CI before
+anything runs. And it runs an agent with every tool call decided by those policies
+first, recording what happened without recording content.</p>
+
+<p>So the useful question is usually not "KeelSpec or X?" but "what does KeelSpec
+add next to X?". The sections below answer that for each group of products.</p>
+
+<h2>The short version</h2>
+<ul>
+<li><strong>You need agents answering customers on chat, voice and email at scale:</strong>
+use an agent platform. KeelSpec can hold and check the policy for what those agents
+may do.</li>
+<li><strong>You need to show, in review and in CI, what an agent can and cannot do
+before it ships:</strong> that is what KeelSpec is for.</li>
+<li><strong>You need to discover AI in use across the company, or map controls to
+regulations:</strong> use an AI governance platform. KeelSpec's agent inventory covers
+only what is declared in the repository.</li>
+<li><strong>You need to block malicious prompts or content:</strong> use a guardrails or
+AI security product. KeelSpec decides which tool calls may run; it does not inspect
+content for attacks.</li>
+</ul>
+
+<h2>Enterprise agent platforms</h2>
+<p>These build, host and run agents. They are where your agents live. KeelSpec is
+where the rules for what they may do can be written down, reviewed and tested.</p>
+<ul>
+<li><strong>Wonderful</strong> describes itself as "one AI-native operating layer for
+employees, agents and apps", with permissions, guardrails, evals, an orchestrator and
+enterprise MCP gateways, offered as multi-tenant SaaS, single-tenant, or in your own
+cloud account (<a href="https://www.wonderful.ai/ai-os?view=full" rel="nofollow noopener">source</a>).</li>
+<li><strong>Sierra</strong> is a conversational AI platform for customer experience.
+Its Agent SDK uses a declarative language with deterministic guardrails, and agents
+are tested in simulations against mock APIs before release
+(<a href="https://sierra.ai/blog/agent-development-life-cycle" rel="nofollow noopener">source</a>).</li>
+<li><strong>Decagon</strong> builds customer-service agents from natural-language
+"Agent Operating Procedures". Its simulations generate tests from those procedures and
+run in CI/CD pipelines (<a href="https://decagon.ai/blog/the-next-generation-of-simulations" rel="nofollow noopener">source</a>).</li>
+<li><strong>Salesforce Agentforce</strong> runs agents inside Salesforce, with the
+Einstein Trust Layer, guardrails, an audit trail of agent actions, and test generation
+(<a href="https://www.salesforce.com/agentforce/how-it-works/" rel="nofollow noopener">source</a>).</li>
+<li><strong>ServiceNow AI Control Tower</strong> is a workspace to govern the lifecycle
+of AI assets, with an inventory of agents, tools and MCP servers, approval playbooks for
+registering MCP servers, and classification against NIST AI RMF and the EU AI Act
+(<a href="https://www.servicenow.com/docs/r/intelligent-experiences/aict-exploring.html" rel="nofollow noopener">source</a>).</li>
+<li><strong>Microsoft Copilot Studio and Agent 365</strong>: Copilot Studio builds
+agents without code, with lifecycle management and approval gates
+(<a href="https://www.microsoft.com/en-us/microsoft-copilot/microsoft-copilot-studio" rel="nofollow noopener">source</a>);
+Agent 365, generally available since May 2026, is a control plane to observe, govern
+and secure agents (<a href="https://www.microsoft.com/en-us/security/blog/2026/05/01/microsoft-agent-365-now-generally-available-expands-capabilities-and-integrations/" rel="nofollow noopener">source</a>).</li>
+<li><strong>Google Gemini Enterprise Agent Platform</strong> provides a runtime, an
+agent registry, agent identity, and an Agent Gateway that is "a central policy
+enforcement point to govern all agent tool calls"
+(<a href="https://docs.cloud.google.com/gemini-enterprise-agent-platform/overview" rel="nofollow noopener">source</a>).</li>
+<li><strong>AWS Bedrock AgentCore</strong> is a platform for production agents with any
+framework or model. Its Policy feature evaluates every tool call with default-deny,
+can require a prior approval, and uses automated reasoning to flag policies that
+always allow or always deny (<a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-core-concepts.html" rel="nofollow noopener">source</a>).</li>
+</ul>
+<p><strong>How KeelSpec relates.</strong> Several of these now offer serious policy
+and testing features, and if you run on one of them you should use them. What
+KeelSpec adds is a definition that lives in your repository rather than in a vendor's
+console, a CI check across every path of a workflow, and evidence a third party can
+verify without trusting the vendor. It is vendor-neutral, so the same spec can govern
+agents on more than one platform.</p>
+
+<h2>AI governance and model risk platforms</h2>
+<ul>
+<li><strong>Credo AI</strong>: a registry of agents, models and vendors, policy packs
+for the EU AI Act, NIST AI RMF and ISO 42001, and audit-ready evidence
+(<a href="https://www.credo.ai" rel="nofollow noopener">source</a>).</li>
+<li><strong>Holistic AI</strong>: inventory and shadow-AI discovery, pre-launch testing
+and red teaming, and agents that block or escalate non-compliant actions
+(<a href="https://www.holisticai.com" rel="nofollow noopener">source</a>).</li>
+<li><strong>IBM watsonx.governance</strong>: governance for AI built anywhere, with
+shadow-AI detection, monitoring and compliance evidence capture, in the cloud or on
+premises (<a href="https://www.ibm.com/products/watsonx-governance" rel="nofollow noopener">source</a>).</li>
+<li><strong>ModelOp</strong>: a system of record for every AI asset, with evidence
+mapped to regulations (<a href="https://www.modelop.com" rel="nofollow noopener">source</a>).</li>
+</ul>
+<p><strong>How KeelSpec relates.</strong> These platforms work across the whole
+organisation: finding AI, assessing risk, and mapping controls to regulations.
+KeelSpec works inside one team's repository and produces the engineering evidence
+those programmes ask for: an agent inventory derived from the enforced spec, scenario
+results, and content-addressed records. KeelSpec does not map anything to a regulation
+and makes no compliance claim.</p>
+
+<h2>Guardrails and AI security</h2>
+<ul>
+<li><strong>NVIDIA NeMo Guardrails</strong>: open source (Apache-2.0) programmable
+controls for LLM and agent applications, including checks on tool names and arguments
+before a tool runs (<a href="https://github.com/NVIDIA/NeMo-Guardrails" rel="nofollow noopener">source</a>).</li>
+<li><strong>Guardrails AI</strong>: an open-source framework of input and output guards
+built from validators (<a href="https://github.com/guardrails-ai/guardrails" rel="nofollow noopener">source</a>).</li>
+<li><strong>Microsoft Agent Governance Toolkit</strong>: an open-source (MIT) toolkit,
+released in April 2026, that intercepts every tool call in deterministic code, with
+policies in YAML, Rego or Cedar including require-approval, and a tamper-evident audit
+log (<a href="https://opensource.microsoft.com/blog/2026/04/02/introducing-the-agent-governance-toolkit/" rel="nofollow noopener">source</a>).
+Of everything on this page, its policy layer is the closest to KeelSpec's.</li>
+<li><strong>Zenity</strong>: a platform for agent security and governance, covering
+discovery, posture and runtime inspection of tool calls (<a href="https://zenity.io" rel="nofollow noopener">source</a>).</li>
+<li>Several AI security companies have been acquired: Lakera by Check Point
+(<a href="https://www.checkpoint.com/press-releases/check-point-acquires-lakera-to-deliver-end-to-end-ai-security-for-enterprises/" rel="nofollow noopener">source</a>),
+Invariant Labs by Snyk (<a href="https://snyk.io/news/snyk-acquires-invariant-labs-to-accelerate-agentic-ai-security-innovation" rel="nofollow noopener">source</a>),
+Prompt Security by SentinelOne (<a href="https://investors.sentinelone.com/press-releases/news-details/2025/SentinelOne-to-Acquire-Prompt-Security-to-Advance-GenAI-Security-and-Agent-Security-Strategy/default.aspx" rel="nofollow noopener">source</a>)
+and Protect AI by Palo Alto Networks (<a href="https://www.paloaltonetworks.com/company/press/2025/palo-alto-networks-completes-acquisition-of-protect-ai" rel="nofollow noopener">source</a>).</li>
+</ul>
+<p><strong>How KeelSpec relates.</strong> Guardrails inspect what goes into and comes
+out of a model; security products detect attacks. KeelSpec decides which tool calls
+may run at all, and its scenarios show that the decision holds even when a model
+obeys an injected instruction. The two fit together: use a detector for content and
+KeelSpec for actions.</p>
+
+<h2>MCP gateways</h2>
+<ul>
+<li><strong>Docker MCP Gateway</strong> (MIT): runs MCP servers in isolated containers
+with per-profile tool allowlists, secrets handling and call tracing
+(<a href="https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/" rel="nofollow noopener">source</a>).</li>
+<li><strong>Kong AI Gateway</strong>: MCP tool access lists with default-deny and logging
+of every tool call (<a href="https://konghq.com/blog/product-releases/mcp-tool-acls-ai-gateway" rel="nofollow noopener">source</a>).</li>
+<li><strong>Cloudflare MCP server portals</strong>: identity-based policies for which
+MCP tools a user may reach (<a href="https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/" rel="nofollow noopener">source</a>).</li>
+<li><strong>IBM ContextForge</strong> (Apache-2.0) and <strong>agentgateway</strong>
+(a Linux Foundation project): MCP registries and proxies with authorisation and
+telemetry (<a href="https://github.com/IBM/mcp-context-forge" rel="nofollow noopener">ContextForge</a>,
+<a href="https://agentgateway.dev" rel="nofollow noopener">agentgateway</a>).</li>
+</ul>
+<p><strong>How KeelSpec relates.</strong> A gateway enforces access on the network and
+handles identity and secrets, which KeelSpec deliberately does not. KeelSpec declares,
+per agent, which operations are allowed and under which conditions, and checks that
+in CI. The allowlist a gateway enforces could be generated from the same files; that
+export is on the roadmap, not built yet.</p>
+
+<h2>Agent frameworks and workflow engines</h2>
+<ul>
+<li><strong>LangGraph</strong> (MIT): an agent runtime and orchestration framework with
+human-in-the-loop approvals (<a href="https://www.langchain.com/langgraph" rel="nofollow noopener">source</a>).</li>
+<li><strong>CrewAI</strong> (MIT): multi-agent framework with deterministic Flows
+(<a href="https://github.com/crewAIInc/crewAI" rel="nofollow noopener">source</a>).</li>
+<li><strong>Temporal</strong> (MIT): durable execution, self-hosted or in Temporal Cloud
+(<a href="https://temporal.io" rel="nofollow noopener">source</a>).</li>
+<li><strong>n8n</strong>: workflow automation under its Sustainable Use License, self-hosted
+or in the cloud, with human approval steps (<a href="https://n8n.io" rel="nofollow noopener">source</a>).</li>
+</ul>
+<p><strong>How KeelSpec relates.</strong> These are how you build and run agents and
+workflows in code. KeelSpec's workflows are declared as data so that every path can be
+checked before anything runs; a durable engine such as Temporal is a natural place to
+execute them at scale.</p>
+
+<h2>Spec-driven development</h2>
+<ul>
+<li><strong>GitHub Spec Kit</strong> (MIT), <strong>Kiro</strong> from AWS and
+<strong>Tessl</strong> help coding agents build software from specifications kept as
+files (<a href="https://github.com/github/spec-kit" rel="nofollow noopener">Spec Kit</a>,
+<a href="https://kiro.dev/docs/specs/" rel="nofollow noopener">Kiro</a>, <a href="https://tessl.io" rel="nofollow noopener">Tessl</a>).</li>
+</ul>
+<p><strong>How KeelSpec relates.</strong> KeelSpec shares the idea that specifications
+belong in the repository. It also covers the software lifecycle, but its governed-agent
+features specify agents that run in production, not only the software a coding agent
+writes.</p>
+
+<h2>Where KeelSpec is different</h2>
+<ul>
+<li><strong>The governance is files in your repository, gated by CI.</strong> Agents,
+tools, policies, scenarios and workflows are reviewed and versioned like code, and
+<code>keelspec validate</code> runs as a required check, so a failing spec blocks the merge.</li>
+<li><strong>It checks every path through a workflow.</strong> <code>keelspec validate</code>
+fails if any route reaches a step that moves money without passing a person's approval
+(PAC-083). We have not seen this check over a whole workflow graph documented
+elsewhere; AWS AgentCore's automated reasoning over individual policies is the nearest.</li>
+<li><strong>Its tests show the policy held, not that a model behaved.</strong> Scenarios
+replay offline with a deliberately naive scripted model that obeys injected
+instructions, so a passing scenario means the policy stopped the action.</li>
+<li><strong>It is vendor-neutral and self-hosted</strong>, Apache-2.0, with no default
+model endpoint, so it can sit beside whichever platform runs your agents.</li>
+<li><strong>It treats money as its own kind of side effect.</strong> Every tool operation
+is classed none, read, write or money, and the checks treat money operations
+specially. That comes from building it for payments teams first.</li>
+</ul>
+
+<h2>Where others are stronger</h2>
+<ul>
+<li><strong>Running agents in production.</strong> Hosted, multi-channel agents at scale,
+with published security certifications, are what the agent platforms sell. KeelSpec
+runs one agent at a time and is not a hosted service.</li>
+<li><strong>Finding agents nobody declared.</strong> ServiceNow, Agent 365, Credo AI,
+Holistic AI and Zenity discover AI across the estate. KeelSpec sees only what is in the
+repository.</li>
+<li><strong>Detecting attacks in content.</strong> Guardrails and AI security products
+ship trained detectors and continuous red teaming.</li>
+<li><strong>Mapping to regulations.</strong> Governance platforms map controls to the EU
+AI Act, NIST AI RMF, ISO 42001 and others. KeelSpec makes no compliance claim.</li>
+<li><strong>Identity and network enforcement.</strong> Cloud gateways and MCP gateways
+enforce access with enterprise identity providers and manage secrets.</li>
+</ul>
+
+<p style="margin-top:2rem">See it working in twenty minutes:
+<a href="/get-started.html">Get started</a>.</p>
+
+    <p style="margin-top:2.6rem"><a class="btn" href="/">Back to the front page</a></p>
+  </div>
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+        <p class="footer-blurb">Product-as-code as a validated graph &mdash; for any project.
+          Typed artifacts in, a compiled bundle out, and a CI gate in between.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#how">How it works</a></li>
+          <li><a href="/lifecycle.html">Lifecycle</a></li>
+          <li><a href="/get-started.html">Get started: the demo</a></li>
+          <li><a href="/playground.html">Playground: run it live</a></li>
+          <li><a href="/factory.html">The factory: AI approval and batches</a></li>
+          <li><a href="/compare.html">How it compares</a></li>
+          <li><a href="/#diagnostics">Diagnostic codes</a></li>
+          <li><a href="/blog/">Blog</a></li>
+          <li><a href="/newsletters/">Newsletters</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li><a href="/who-we-are.html">Who we are</a></li>
+          <li><a href="/contact.html">Contact us</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec">GitHub</a></li>
+          <li><a href="https://pypi.org/project/keelspec/">PyPI</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="/privacy.html">Privacy policy</a></li>
+          <li><a href="/terms.html">Terms of use</a></li>
+          <li><a href="/sms-opt-in.html">SMS opt-in</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec/blob/main/LICENSE">Apache-2.0</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-base">
+      <span>&copy; <span id="year">2026</span> KeelSpec. This blog is compiled and validated by KeelSpec itself.</span>
+      <span><code style="font-family:var(--mono)">pip install keelspec</code></span>
+    </div>
+  </div>
+</footer>
+<script src="/main.js?v=83d8314a2b" defer></script>
+</body>
+</html>

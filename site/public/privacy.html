@@ -6,9 +6,9 @@
 <title>Privacy · KeelSpec</title>
 <meta property="og:title" content="Privacy · KeelSpec">
 <link rel="canonical" href="https://keelspec.com/privacy.html">
-<meta name="description" content="Short version: an email address if you type one into the form, and aggregate page counts. No cookies, no third-party trackers, no advertising networks.">
+<meta name="description" content="Short version: an email address if you type one into a form, and aggregate page counts. No third-party trackers and no advertising networks. The playground uses two cookies and sends live runs to a model.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23191919'/><path d='M10.5 21.5 L17 28 L29.5 12.5' fill='none' stroke='%23fbcc00' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10.5' cy='21.5' r='3.6' fill='%23fff'/><circle cx='29.5' cy='12.5' r='3.6' fill='%2300b67a'/></svg>">
-<link rel="stylesheet" href="/styles.css?v=2087441c60">
+<link rel="stylesheet" href="/styles.css?v=f9c77a8a25">
 <style>
   .prose { max-width: 42rem; }
   .prose h2 { font-size: clamp(1.5rem, 3vw, 2rem); margin-top: 2.6rem; }
@@ -36,8 +36,8 @@
     <h1 style="font-size:clamp(2.4rem,5vw,3.4rem);margin-top:0.8rem">What this site collects.</h1>
 
     <p class="lede" style="margin-top:1.2rem">Short version: an email address if you type one
-      into the form, and aggregate page counts. No cookies, no third-party trackers, no
-      advertising networks.</p>
+      into a form, and aggregate page counts. No third-party trackers and no advertising
+      networks. The only cookies are the playground's two, set when you use it.</p>
 
     <h2>If you subscribe</h2>
     <p>The form stores the email address you enter, the word <code>landing</code> to record
@@ -47,6 +47,20 @@
       than monthly. It is not sold, rented, or shared. Every email carries an unsubscribe link,
       and you can ask for deletion at any time at the address below.</p>
 
+    <h2>If you use the playground</h2>
+    <p>The <a href="/playground.html">playground</a> gives your browser a private copy of the
+      example, kept on our server and identified by a random cookie (<code>play_sid</code>).
+      Your copy, your edits and your run records are deleted 24 hours after you last use them.</p>
+    <p>Before a live run it asks for an email address. That address joins the list above
+      with the word <code>playground</code>, and a signed cookie (<code>play_email</code>, 30
+      days) remembers that you gave it. Run limits are counted against one-way hashes of the
+      address and of your IP address, never the values themselves.</p>
+    <p>A live run sends the spec in your copy, including anything you typed into it, and the
+      synthetic case data to a language model through FifeRouter, a model router. The
+      router passes it to the model provider it selects. So do not type anything into the
+      playground that you would not want a third party to see. Run records keep step names
+      and outcomes, never prompts or replies. Validate and Simulate never leave our server.</p>
+
     <h2>Analytics</h2>
     <p>Page views are counted with a self-hosted, cookieless analytics instance running on the
       same server as this site. It records the page URL, referrer, rough screen size, and a
@@ -54,7 +68,8 @@
       sites, and no data leaves this server.</p>
 
     <h2>Third parties</h2>
-    <p>There are none on this site. Fonts, stylesheets and scripts are all served from
+    <p>There are none on this site, apart from the playground's live runs described above.
+      Fonts, stylesheets and scripts are all served from
       <code>keelspec.com</code>, so your browser makes no request to any other host while
       reading it &mdash; no font CDN, no analytics vendor, no tag manager, no embedded
       widgets. Nothing about your visit reaches anyone but us.</p>

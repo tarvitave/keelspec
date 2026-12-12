@@ -14,6 +14,9 @@ networks:
   edge:
     external: true
     name: edge
+  # The API and the playground only. Not internal, because the playground has to
+  # reach the model router; nothing publishes a port on it, and the edge is not on it.
+  play: {}
 
 # keelspec.com
 #
@@ -31,7 +34,7 @@ services:
     # The edge's conf.d snippet proxies to this name; a compose service name
     # only resolves inside its own project, and the edge is a different one.
     container_name: keelspec-api
-    networks: [edge]
+    networks: [edge, play]
     restart: unless-stopped
     # Runs as the host owner of ./public so the SEO job and the newsletter archive
     # can write there. The image's own uid cannot: a bind mount keeps host ownership.
@@ -54,6 +57,7 @@ services:
       SEO_AUTOFIX: ${SEO_AUTOFIX:-on}
       PUBLIC_DIR: /srv/public
       BLOG_BUNDLE: /srv/content/build/blog.generated.json
+      PLAYGROUND_URL: http://playground:8100
     # A wedged process still holds the port, so restart:unless-stopped alone does
     # not help. This makes Docker notice and replace it.
     healthcheck:
@@ -71,6 +75,40 @@ services:
     expose:
       - "8000"
 
+  # The playground (/playground.html). Reached only through the API, which holds the
+  # email gate. It gets the model key and nothing else: no admin token, no session
+  # secret, no lead store. Visitors' copies of the example live in play_data.
+  playground:
+    build: ./playground
+    container_name: keelspec-playground
+    networks: [play]
+    restart: unless-stopped
+    environment:
+      # Empty means live runs are off; validate and simulate still work. Put a
+      # FifeRouter key with a daily spend cap here, never in the repository.
+      PLAYGROUND_FIFEROUTER_API_KEY: ${PLAYGROUND_FIFEROUTER_API_KEY:-}
+      PLAYGROUND_MODEL: ${PLAYGROUND_MODEL:-auto}
+      PLAYGROUND_ROUTER_URL: ${PLAYGROUND_ROUTER_URL:-https://api.fiferouter.com/v1}
+      PLAYGROUND_RUNS_PER_DAY: ${PLAYGROUND_RUNS_PER_DAY:-2}
+    volumes:
+      - play_data:/data
+    expose:
+      - "8100"
+    # It shares the box with the site: it may not starve it.
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8100/api/play/health',timeout=5).status==200 else 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
 
 volumes:
   api_data:
+  play_data:

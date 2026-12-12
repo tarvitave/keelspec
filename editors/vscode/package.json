@@ -7,7 +7,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Tech-Res-Group/keelspec.git",
+    "url": "https://github.com/tarvitave/keelspec.git",
     "directory": "editors/vscode"
   },
   "engines": {

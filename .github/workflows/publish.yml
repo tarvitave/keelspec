@@ -1,5 +1,10 @@
 # Publish KeelSpec to PyPI when a GitHub Release is published.
 #
+# NOTE: since 1.0.0 the upload step fails with `invalid-publisher`. GitHub issues this
+# repo OIDC tokens in the immutable-subject format, which PyPI does not match. Releases
+# are built with scripts/release_local.py and uploaded by hand (RELEASING.md). Leave this
+# job in place: it resumes publishing by itself once the formats agree.
+#
 # Auth is PyPI Trusted Publishing (OIDC) — no API token is stored anywhere. This
 # needs a ONE-TIME setup on PyPI (see RELEASING.md): add a trusted publisher for
 # project `keelspec`, owner `tarvitave`, repo `keelspec`, workflow `publish.yml`,

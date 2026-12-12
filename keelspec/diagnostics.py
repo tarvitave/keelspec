@@ -10,10 +10,18 @@ new one. Ranges mirror the original product-as-code design:
   * ``02x`` — cross-reference resolution
   * ``03x`` — enum / allowed-value
   * ``06x`` — generated-bundle staleness
+  * ``07x`` — governed agents (``presets: [agents]``): tools, policies, scenarios,
+    and the runtime that enforces them
+  * ``08x`` — governed workflows (``presets: [agents, workflows]``)
 
-Projects add their own checks (see ``hooks``) and register custom codes via
-``register()`` — keep them in a project-specific range (e.g. ``9xx``) so they never
-collide with the core set.
+Who owns which numbers (the block policy, see ``BLOCKS``):
+
+  * ``PAC-000`` to ``PAC-099`` — this library. ``09x`` is the core's spare room.
+  * ``PAC-100`` to ``PAC-899`` — official plugin packs, one block of a hundred
+    each. A block is assigned here, in the core, before the pack ships a code, so
+    two packs can never collide. A pack never uses a number outside its block.
+  * ``PAC-900`` to ``PAC-999`` — yours. A project's own checks (see ``plugin``)
+    register codes here with ``register()``; no official code will ever use them.
 """
 from __future__ import annotations
 
@@ -23,13 +31,63 @@ from dataclasses import dataclass
 # ── core code registry ───────────────────────────────────────────────────────
 CODES: dict[str, str] = {
     "PAC-001": "artifact is missing a required field",
+    "PAC-002": "artifact leaves a recommended field empty (warning)",
     "PAC-010": "artifact id does not start with its type's id_prefix",
     "PAC-011": "artifact id does not match its filename",
     "PAC-012": "duplicate artifact id within a type",
     "PAC-020": "a reference field does not resolve to a known artifact",
     "PAC-030": "a field value is not in the type's allowed set",
     "PAC-060": "the committed generated bundle is missing or stale",
+    # Governed agents. 000-099 belong to the library; consumers keep 9xx.
+    "PAC-070": "an agent references a tool operation not declared on the tool",
+    "PAC-071": "an agent uses a tool operation with no allow policy (would always be denied)",
+    "PAC-072": "a policy when condition is malformed (unknown op, bad path)",
+    "PAC-073": "an MCP server's tool list does not match the tool artifact's operations",
+    "PAC-074": ("an agent with criticality: high has no require_approval or deny policy "
+                "covering a money side-effect operation"),
+    "PAC-075": "an agent has no scenarios",
+    "PAC-076": ("an agent's status: simulated or deployed but a linked scenario has no "
+                "passing simulation evidence"),
+    "PAC-077": "a scenario fixture names a tool operation the agent cannot call",
+    "PAC-078": "the runtime config's router concept is not in the router's published catalogue",
+    "PAC-079": "a run was started against a bundle that fails validation or is stale",
+    # Governed workflows (`presets: [agents, workflows]`), keelspec.workflows.
+    "PAC-080": "a workflow step cannot be reached from the workflow's start",
+    "PAC-081": "a workflow has a cycle with no step bounding it (max_visits)",
+    "PAC-082": ("a workflow step routes to a step that does not exist, or a decision "
+                "leaves a declared choice unrouted"),
+    "PAC-083": ("a workflow step that moves money can be reached without passing the "
+                "approved branch of a human step"),
+    "PAC-084": "a workflow human step has no timeout or no escalation step",
+    "PAC-085": "a workflow step reads an output that no step before it on every path produces",
+    "PAC-086": ("a workflow's budget is smaller than its cheapest complete path's step "
+                "budgets (warning)"),
+    "PAC-087": "a workflow branch no scenario's expect.path covers (warning)",
+    "PAC-088": ("a workflow step is malformed: a duplicate id, an unknown kind, or a field "
+                "its kind needs"),
+    "PAC-089": "a workflow scenario does not fit its workflow (path, decisions, approvals, input)",
 }
+
+# The block policy (I-3: codes are API, so numbers are allocated before they are used).
+# start -> (end, owner). Official packs get a block here before their first release.
+BLOCKS: dict[int, tuple[int, str]] = {
+    0: (99, "keelspec (core library)"),
+    900: (999, "your project (register() your own checks here)"),
+}
+
+
+def block_of(code: str) -> str:
+    """Who owns a code's number: the core, an official pack, or the project."""
+    try:
+        n = int(code.split("-", 1)[1])
+    except (IndexError, ValueError):
+        return "not a PAC-NNN code"
+    for start, (end, owner) in BLOCKS.items():
+        if start <= n <= end:
+            return owner
+    if 100 <= n <= 899:
+        return "unassigned official-pack range (ask for a block before using it)"
+    return "outside PAC-000..PAC-999"
 
 
 def register(code: str, message: str) -> None:

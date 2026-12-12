@@ -1,0 +1,233 @@
+# Running a line: batches, change review, AI approval, checks and kaizen
+
+`keelspec orchestrate` builds one feature and stops with a report. This page covers
+what a team needs once there is a backlog: several features at once, a ledger, the
+project's own checks inside the loop, a change review that reads the diff, approval
+by an agent for low-risk work, a merge path through CI, and a log of what the line
+keeps getting wrong.
+
+To see it without an API key: `python examples/factory-demo/run_demo.py`. It runs
+three features through the real code with scripted models, in under a minute. The
+same demo runs in the browser, with your settings, in the
+[playground's factory tab](https://keelspec.com/playground.html#factory). The
+walkthrough is at [keelspec.com/factory.html](https://keelspec.com/factory.html).
+
+## The rule this page changes, and the one it keeps
+
+Before 1.1, every proposed change waited for a person. That is still the default,
+and still the right answer for a change to how money moves. A risk tier can now say
+`ai_approval: true`. A change at that tier can be signed off by the AI approver
+instead of a person, but only when the deterministic change review finds it low
+risk. The agent can refuse a change that qualifies; it can never approve one that
+does not.
+
+What does not change: **the gate is never an agent, and KeelSpec merges nothing.**
+An AI-approved change is a branch and a run record. Your CI decides whether it
+merges, with your repository's token, under your branch protection.
+
+## Change review
+
+After the line proposes a change, KeelSpec reads the diff from git (never from the
+builder's account of it) and checks it against escalation rules. A rule hit sends
+the change to a person whatever its tier says.
+
+Built-in rules, on unless `escalate_defaults: false`:
+
+| rule | paths |
+|---|---|
+| dependencies | `package.json`, lockfiles, `requirements*.txt`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `pom.xml`, `Gemfile`... |
+| migrations | `**/migrations/**`, `**/alembic/**`, `*.sql` |
+| infrastructure | `Dockerfile`, compose files, `*.tf`, `**/k8s/**`, `**/helm/**` |
+| agent-configuration | `.claude/**`, `CLAUDE.md`, `AGENTS.md`, `.cursor/**`, `.mcp.json` |
+| credentials | `.env*`, `*.pem`, `*.key` |
+| ci | `.github/**` and the other CI configurations |
+
+Add your own, and set the size limit:
+
+```yaml
+delivery:
+  escalate:
+    - name: payments
+      paths: ["src/payments/**", "src/ledger/**"]
+      reason: money moves here
+    - name: auth
+      paths: ["src/auth/**"]
+  max_diff_lines: 300          # added + removed; above this, a person reviews
+```
+
+`*` stays within a directory and `**` crosses them. A pattern with no slash matches
+the file name anywhere, so `package.json` matches `web/package.json`.
+
+## AI approval
+
+```yaml
+delivery:
+  tiers:
+    - name: high
+      min_score: 5
+      approvers: [product-owner, security]
+    - name: light
+      min_score: 0
+      ai_approval: true
+```
+
+A proposed change goes to the AI approver (station ST-08b) only if all of these
+hold. Each is checked in code:
+
+1. Its tier has `ai_approval: true`.
+2. The line proposed it. Nothing was refuted, blocked or routed to a person.
+3. No Disambiguate question was left open, even on an advisory gate.
+4. There is a measured change: a diff read from git. That means an external
+   builder, the built-in builder with `--isolate`, or `keelspec line`.
+5. Every critic answered (no abstentions), and none refuted, not even with a minor
+   finding.
+6. Every configured check passed. The checks are lenses, so this is the same as 5.
+7. No escalation rule hit, no protected path was touched, and the diff is under
+   `max_diff_lines`.
+
+The approver reads the diff, the verdicts and the brief. It has no tools and is
+told to refuse at any doubt. Anything other than a clear, well-formed yes counts as
+a no. That includes a timeout, an error, or a malformed answer.
+
+The run record says what happened:
+
+```json
+"approval": {
+  "route": "ai",
+  "reasons": [],
+  "approver": {"station": "ST-08b", "model": "claude-opus-5", "approve": true,
+               "reasoning": "...", "concerns": []}
+}
+```
+
+For a person, `route` is `"human"` and `reasons` lists every condition that failed.
+
+## From approval to merge
+
+```bash
+keelspec orchestrate FEAT-copy-fix --builder claude-code --branch
+git push origin keelspec/FEAT-copy-fix
+```
+
+`--branch` commits the change and its run record to `keelspec/<id>`. It uses
+`commit-tree`, so there is no checkout and no hooks, and your working tree is
+untouched. The commit carries the `KeelSpec-Run:` trailer.
+
+In CI, `keelspec merge-check` decides whether the pull request may merge without a
+person's review. It does not trust the record. It re-derives everything from the
+repository:
+
+- The run named by the trailer was AI-approved.
+- The PR changes exactly the approved files, with exactly the approved contents
+  (git blob ids). A commit pushed after approval sends it back to a person.
+- The diff still passes the change review, and touches no protected path.
+- The feature's tier, read from the product at `HEAD`, still allows AI approval.
+
+```yaml
+# .github/workflows/keelspec-merge.yml
+on: pull_request
+permissions: { contents: write, pull-requests: write }
+jobs:
+  merge-check:
+    if: startsWith(github.head_ref, 'keelspec/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: pip install keelspec
+      - run: keelspec merge-check --base origin/${{ github.base_ref }}
+      - run: gh pr merge --auto --squash "${{ github.event.pull_request.number }}"
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+```
+
+When merge-check exits 1, the job fails with the reasons and the PR waits for a
+person, as it always did. Don't make this job a required check, or a red result
+would block the person's merge too. Your branch protection decides what auto-merge
+waits for. If it requires an approving review, AI-approved PRs wait for one as well.
+Relaxing that requirement for `keelspec/` branches is your organisation's decision,
+not KeelSpec's.
+
+**Use GitHub's merge queue.** Two changes can each pass alone and break together.
+A merge queue re-runs your required checks on the combined code before each merge,
+one at a time. KeelSpec does not build its own queue. Turn on "Require merge queue"
+in the branch protection for `main`.
+
+## The project's checks
+
+```yaml
+delivery:
+  checks:
+    fast: ruff check . && python -m pytest -q -x tests/unit
+    full: python -m pytest -q
+    e2e: npx playwright test
+    artifacts: ["test-results/**/*.png", "playwright-report/**"]
+    timeout: 900
+```
+
+- `fast` runs after every file the built-in builder writes, with its output in the
+  same tool result, and after every step an external builder takes. A broken import
+  is fixed in the next turn.
+- `full` joins Verify as the `checks` lens. If it fails, the change is refuted and
+  goes back through triage and repair. The builder cannot finish while its checks
+  fail, whatever it says about them.
+- `e2e` joins Verify as the `e2e` lens. Files matching `artifacts` are copied to
+  `.keelspec/runs/<feature>-<stamp>-evidence/`, and each one's path, size and
+  sha256 are recorded on the run.
+
+Checks run in the builder's worktree, or in your tree when the built-in builder
+writes there with `--write`. They are your commands, from your repository; a model
+never chooses them.
+
+## Several features: `keelspec line`
+
+```bash
+keelspec line FEAT-a FEAT-b FEAT-c --builder claude-code --branch
+keelspec line --status ready --parallel 3
+keelspec line                         # the ledger
+keelspec line --reviewed FEAT-b --by "Dana Ops"
+```
+
+Each feature runs in its own git worktree, so two builders never edit the same
+files. `.keelspec/ledger.json` records each one: queued, running, held, blocked,
+proposed (AI-approved or waiting for review), refuted, needs-human, error or
+reviewed. Only the supervisor writes the ledger.
+
+**Pace to review capacity.** `delivery.review_capacity: 4` holds new work while
+four proposals are waiting for a person or still running. A line that proposes
+faster than people can review builds a queue, and reviews get worse as it grows.
+AI-approved changes do not count, because nobody has to review them. Mark a
+proposal reviewed when a person has dealt with it; that frees the slot.
+
+The Line tab in `keelspec ui` shows the ledger and every run's approval route,
+change size, escalations and checks.
+
+## Kaizen
+
+```bash
+keelspec kaizen
+```
+
+`keelspec kaizen` writes `.keelspec/kaizen.md`. It lists the lens that refutes
+most, the triage cause that recurs, the checks that keep failing, the escalation
+rules that keep firing, and why the approver declined. Each comes with where to
+make the change: a station's brief, a tier, a check, or the spec template. Below
+that is a `## Changes we made` section for people. Regenerating the file keeps it
+as you left it, so each change sits next to the evidence that prompted it.
+
+## The Claude Code plugin
+
+`packaging/claude-code-plugin` adds three things to Claude Code:
+
+- a hook that runs `keelspec validate` after every spec edit and feeds the findings
+  back;
+- the `keelspec mcp` server;
+- two skills, `/keelspec:write-spec` and `/keelspec:run-line`.
+
+```
+pip install 'keelspec[mcp]'          # the MCP server needs the extra
+/plugin marketplace add tarvitave/keelspec
+/plugin install keelspec@keelspec
+```
+
+If the project builds with `-p`, set `plugin:` in `product.config.yaml` so the hook
+and the MCP server load the same plugin.

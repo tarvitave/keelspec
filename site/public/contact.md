@@ -21,9 +21,9 @@ Bugs and feature requests are best raised on GitHub,
 ## Other ways
 
 - **Bugs and features** —
- [GitHub issues](https://github.com/Tech-Res-Group/keelspec/issues)
+ [GitHub issues](https://github.com/tarvitave/keelspec/issues)
 - **Source and releases** —
- [github.com/Tech-Res-Group/keelspec](https://github.com/Tech-Res-Group/keelspec)
+ [github.com/tarvitave/keelspec](https://github.com/tarvitave/keelspec)
 - **Packages** —
  [PyPI](https://pypi.org/project/keelspec/)
 - **Email** — marketing@keelspec.com

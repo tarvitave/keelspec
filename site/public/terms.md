@@ -20,11 +20,13 @@ service for others. Reasonable crawling that respects
 
 ## The software
 
-KeelSpec is distributed under the **GNU Lesser General Public License, version 3 or
-later**. That licence — not this page — governs your rights to use, modify and
-redistribute the software. In particular, importing KeelSpec as a library or running it in your
-CI places no obligation on your own project beyond the notice. The full text ships with the package and is
-available in the [repository](https://github.com/Tech-Res-Group/keelspec/blob/main/LICENSE).
+KeelSpec is distributed under the **Apache License, version 2.0**. That
+licence — not this page — governs your rights to use, modify and redistribute the
+software. In particular, importing KeelSpec as a library or running it in your CI places no
+obligation on your own project beyond the notice. Versions up to 0.6.3, published as
+`fastpdlc`, were licensed under the GNU Lesser General Public License, version 3 or
+later. The full text ships with the package and is
+available in the [repository](https://github.com/tarvitave/keelspec/blob/main/LICENSE).
 
 The software is provided **as is, without warranty of any kind**, as set out in
 the licence. Nothing on this site modifies or expands that licence.
@@ -67,6 +69,6 @@ date above. Continuing to use the site after a change constitutes acceptance.
 ## Contact
 
 Questions about these terms: [contact us](/contact.html), or open an issue on
-[GitHub](https://github.com/Tech-Res-Group/keelspec/issues).
+[GitHub](https://github.com/tarvitave/keelspec/issues).
 
 [Back to the front page](/)

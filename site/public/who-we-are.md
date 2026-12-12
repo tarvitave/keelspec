@@ -48,7 +48,7 @@ You can read more about what survived contact with production in
 ## Get in touch
 
 Bugs and feature requests belong on
-[GitHub](https://github.com/Tech-Res-Group/keelspec/issues), where they are public and
+[GitHub](https://github.com/tarvitave/keelspec/issues), where they are public and
 tracked. Anything else, use the [contact page](/contact.html).
 
 [Back to the front page](/)

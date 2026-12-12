@@ -17,6 +17,10 @@ on:
     paths:
       - 'site/**'
       - '.github/workflows/deploy-site.yml'
+      # the playground runs the package and the example from this repository
+      - 'keelspec/**'
+      - 'examples/payments-exceptions/**'
+      - 'pyproject.toml'
   workflow_dispatch:
 
 # Never let two deploys interleave an rsync.
@@ -46,6 +50,16 @@ jobs:
           # `ssh-keyscan keelspec.com` as a secret and write it here.
           ssh-keyscan -H "${{ vars.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
 
+      - name: Stage the playground's source
+        run: |
+          set -euo pipefail
+          rm -rf site/playground/src && mkdir -p site/playground/src
+          cp -r keelspec pyproject.toml README.md LICENSE site/playground/src/
+          cp -r examples/payments-exceptions site/playground/src/example
+          rm -rf site/playground/src/example/.keelspec
+          mkdir -p site/playground/src/factory-demo
+          cp examples/factory-demo/factory_demo.py site/playground/src/factory-demo/
+
       - name: Sync site
         run: |
           set -euo pipefail
@@ -53,7 +67,7 @@ jobs:
             -e "ssh -i ~/.ssh/id_deploy -o BatchMode=yes" \
             --exclude '.env' \
             --exclude '__pycache__' \
-            site/public site/api site/Caddyfile site/docker-compose.yml site/.env.example \
+            site/public site/api site/playground site/Caddyfile site/docker-compose.yml site/.env.example \
             "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}:/opt/keelspec-site/"
 
       - name: Bring the stack up
@@ -66,9 +80,15 @@ jobs:
       - name: Verify it answers
         run: |
           set -euo pipefail
-          for path in / /api/health; do
-            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://${{ vars.DEPLOY_HOST }}${path}")
-            echo "  ${path} -> ${code}"
+          # `compose up` returns before the API container is ready, so a 502 straight
+          # after a rebuild is normal. Allow about a minute before calling it a failure.
+          for path in / /api/health /api/play/health; do
+            for attempt in $(seq 1 12); do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://${{ vars.DEPLOY_HOST }}${path}" || echo 000)
+              [ "$code" = "200" ] && break
+              sleep 5
+            done
+            echo "  ${path} -> ${code} (attempt ${attempt})"
             [ "$code" = "200" ] || { echo "::error::${path} returned ${code}"; exit 1; }
           done
 

@@ -1,8 +1,19 @@
 # Releasing KeelSpec
 
-Publishing is automated: `.github/workflows/publish.yml` builds and uploads to PyPI
-when a GitHub Release is published. Auth is **PyPI Trusted Publishing (OIDC)** — no
-API token is stored in the repo or in Actions secrets.
+**Today a release is uploaded by hand.** `.github/workflows/publish.yml` is meant to
+upload to PyPI through **Trusted Publishing (OIDC)** when a GitHub Release is
+published, with no stored token. Since 1.0.0 it fails with `invalid-publisher`,
+because GitHub now gives this repository OIDC tokens in its "immutable subject"
+format (`repo:tarvitave@40346336/keelspec@1343050395:...`). PyPI doesn't match
+that format, and the setting can't be switched off at the repository or the org.
+New, renamed and transferred repositories all get the same format, so moving the
+repository wouldn't help.
+
+So `scripts/release_local.py` builds and checks the release locally, and a person
+uploads it with a short-lived token (see *Cutting a release*). `publish.yml` is
+unchanged and still runs on every release. When it starts succeeding again, because
+GitHub or PyPI changed, releases are automatic again with no code change. Until
+then, a red publish run on a release is expected.
 
 ## One-time PyPI setup
 
@@ -23,22 +34,60 @@ Do this once, before the first release. It's the only manual step.
 
 That's it — no `PYPI_API_TOKEN`, no `twine` credentials.
 
+**Who owns what.** The PyPI project `keelspec` belongs to the `tarvitave` PyPI
+account, and `tarvitave` is the copyright holder (`NOTICE`). The publisher's
+**Owner** field is something else: it names the GitHub account the repository lives
+under, and PyPI checks it against GitHub's signed token on every upload. The
+repository lives at `tarvitave/keelspec` (it moved back from the `Tech-Res-Group`
+org on 2026-12-02), so the field must say `tarvitave`. Redirects from old URLs don't
+count. (The
+1.0.0 failure was not this. The publisher was right; the token format was not, as
+described above.)
+
+The project already exists, so later changes go under the project's settings
+(<https://pypi.org/manage/project/keelspec/settings/publishing/>), not under
+pending publishers.
+
 ## Cutting a release
 
-1. Bump `version` in `pyproject.toml` (and note changes).
-2. Commit, tag, and push:
+1. Bump the version everywhere it appears: `pyproject.toml`, `keelspec/__init__.py`,
+   `action.yml`, `copier.yml`, the README and `site/public/index.{html,md}`
+   (`grep -rn "X.Y.Z"` for the old version finds them). Move `[Unreleased]` in
+   `CHANGELOG.md` to a dated `[X.Y.Z]` section while the reasons are still to hand.
+2. Commit, tag and push, then publish a GitHub Release from the tag:
    ```bash
    git commit -am "release: vX.Y.Z"
-   git tag vX.Y.Z
+   git tag -a vX.Y.Z -m "KeelSpec X.Y.Z"
    git push --follow-tags
+   gh release create vX.Y.Z --verify-tag --notes-file <the changelog section>
    ```
-3. Publish a **GitHub Release** from that tag (`gh release create vX.Y.Z --generate-notes`).
-   That fires `publish.yml`, which asserts the tag matches `pyproject.toml`'s version,
-   builds the sdist + wheel, and uploads to PyPI via OIDC.
-4. Verify — but see the propagation note below before concluding anything failed.
-
-Also update `CHANGELOG.md` in step 1, while the reasons for the changes are still to
-hand.
+   The release fires `publish.yml`. Until the OIDC issue above clears, expect it to
+   fail at *Publish to PyPI* with `invalid-publisher`. Its build, version check and
+   secret scan steps should still pass. If it **succeeds**, skip steps 3 to 5.
+3. Build and check the release locally (needs
+   `pip install --user build hatchling twine`):
+   ```bash
+   python scripts/release_local.py build vX.Y.Z
+   ```
+   This exports the tag with `git archive`, so only committed, tagged content ships.
+   It builds without network access and checks that the versions agree. It then runs
+   the tag's own secret scan and `twine check`, prints the SHA-256 of both files, and
+   prints the exact upload command. The build is reproducible: rebuilding 1.0.1 gave
+   the same bytes PyPI holds.
+4. In your own terminal, not through an assistant session:
+   - create a token at <https://pypi.org/manage/account/token/>, scoped to the
+     `keelspec` project
+   - run the printed `python -m twine upload --username __token__ "<dist>/*"` and
+     paste the token at the password prompt
+   - delete the token
+5. Verify that PyPI holds exactly what was built and checked:
+   ```bash
+   python scripts/release_local.py verify X.Y.Z --dist "<dist>" --install
+   ```
+   This compares PyPI's file hashes with the local build, then installs from PyPI
+   into a fresh virtualenv outside the repository. The propagation note below
+   applies: PyPI's JSON API can lag an upload by a minute, and pip's index can lag
+   by several.
 
 ### Verifying, and why it looks broken for a few minutes
 
@@ -62,8 +111,9 @@ Two things that make a verification look like a failure when it is not:
 - **Use a clean virtualenv**, so you are testing the published artifact rather than
   your editable install.
 
-A genuinely failed publish shows up as a red run in
-`gh run list --workflow=publish.yml`, not as a slow index.
+A genuinely failed CI publish shows up as a red run in
+`gh run list --workflow=publish.yml`, not as a slow index. (While the OIDC issue
+lasts, every run is red; `release_local.py verify` is the check that counts.)
 
 **Fallback if the release event doesn't fire the workflow** (GitHub occasionally
 doesn't trigger on `release`, e.g. after a delete/recreate): run it manually from

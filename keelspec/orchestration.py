@@ -17,7 +17,9 @@ The design principles are the spec's, and they are load-bearing:
      critics is real; the builder never grades its own work.
   6. Feed the graph. Stations read the validated bundle, so they know impact first.
 
-Nothing here can merge anything. The orchestrator's terminal state is a report.
+Nothing here can merge anything. The orchestrator's terminal state is a report;
+for a low-risk tier that report may carry the AI approver's sign-off (see
+``keelspec.approval``), and merging is still left to your CI.
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ import concurrent.futures
 import dataclasses
 import json
 import pathlib
+import threading
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any, Protocol
@@ -54,10 +57,27 @@ ROSTER: tuple[Station, ...] = (
     # room is the same mistake as renumbering a diagnostic code.
     Station("ST-04b", "Clean", "simplify, without changing behaviour", AGENT,
             "claude-opus-5", "high"),
-    Station("ST-05", "Test", "adversarial coverage", AGENT, "claude-opus-5", "high"),
-    Station("ST-06", "Verify", "4 refuting lenses", AGENT, "claude-opus-5", "high"),
+    # Not "adversarial coverage", which it was: ST-06 immediately below is the
+    # adversarial station, and having the word on both made readers ask which
+    # one fans out. ST-05 is one agent whose separateness is the point; ST-06
+    # is many agents whose disagreement is the point.
+    # Governed agents only (`orchestrate AGENT-x`): scaffold the MCP servers the
+    # agent's tools need and list missing scenario fixtures. No model: a machine step.
+    Station("ST-04c", "Tools", "servers and fixtures an agent needs", MACHINE),
+    Station("ST-05", "Test", "coverage, by a separate author", AGENT,
+            "claude-opus-5", "high"),
+    Station("ST-06", "Verify", "5 refuting lenses", AGENT, "claude-opus-5", "high"),
+    # Inserted for the same reason as ST-04b. Runs only when Verify refutes, and
+    # decides whether a retry is even the right response: a defective requirement
+    # repaired twice is still a defective requirement.
+    Station("ST-06b", "Triage", "why it failed, before anyone retries", AGENT,
+            "claude-opus-5", "high"),
     Station("ST-07", "Assemble", "one gated PR", MACHINE),
     Station("ST-08", "CI gates", "the judge", MACHINE),
+    # Only for a tier with ai_approval, and only after the deterministic change
+    # review has found the change low risk. It can refuse; it cannot widen.
+    Station("ST-08b", "Approve", "AI approver, low-risk changes only", AGENT,
+            "claude-opus-5", "high"),
     Station("ST-09", "Human merge", "a person decides", HUMAN),
     Station("ST-10", "Production", "the oracle", MACHINE),
 )
@@ -65,7 +85,10 @@ ROSTER: tuple[Station, ...] = (
 BY_ID = {s.id: s for s in ROSTER}
 
 
-# ── the four refuting lenses (wording from the spec) ─────────────────────────
+# ── the refuting lenses ──────────────────────────────────────────────────────
+# The first four are the spec's wording. They ask whether the change matches its
+# locked specification; `integrity` asks whether the specification's world survives
+# the change -- the business flow around it, not just the criteria inside it.
 LENSES: tuple[tuple[str, str], ...] = (
     ("correctness",
      "Does the work actually satisfy every acceptance criterion? Find an input or "
@@ -81,10 +104,26 @@ LENSES: tuple[tuple[str, str], ...] = (
     ("reproduce",
      "Ignore the happy path: concurrency, partial failure, retries and idempotency, "
      "rollback, and the declared failure semantics. Where does it break for real?"),
+    ("integrity",
+     "Set the acceptance criteria aside and look at the business process this sits "
+     "in: upstream inputs and downstream consumers, exception and recovery paths a "
+     "person would have to work, reconciliation and reporting, operational usability, "
+     "and every rule, constraint and nonfunctional requirement in the product "
+     "context. Name a real business scenario that the change breaks or leaves "
+     "unhandled, even though every criterion passes."),
 )
+LENS_NAMES = tuple(name for name, _ in LENSES)
 
 BLOCKING = {"blocker", "major"}          # minor and none do not stop a run
 SEVERITIES = ("blocker", "major", "minor", "none")
+
+# Why a refuted change failed. Only an implementation fault is worth handing back
+# to the developer automatically; every other cause is one a retry cannot fix and a
+# person has to decide -- and a model escalated past it would only fail more
+# expensively.
+CAUSES = ("requirement", "design", "dependency", "environment", "implementation",
+          "model", "business_decision")
+AUTO_REPAIR = {"implementation"}
 
 
 # ── typed artifacts ──────────────────────────────────────────────────────────
@@ -173,6 +212,30 @@ VERDICT_SCHEMA = {
     "additionalProperties": False,
 }
 
+TRIAGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "cause": {"type": "string", "enum": list(CAUSES)},
+        "reasoning": {"type": "string"},
+        # What a person has to answer or do, when the cause is not implementation.
+        "ask": {"type": "string"},
+    },
+    "required": ["cause", "reasoning"],
+    "additionalProperties": False,
+}
+
+
+APPROVAL_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "approve": {"type": "boolean"},
+        "reasoning": {"type": "string"},
+        "concerns": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["approve", "reasoning"],
+    "additionalProperties": False,
+}
+
 
 @dataclasses.dataclass
 class Verdict:
@@ -181,6 +244,9 @@ class Verdict:
     severity: str
     reason: str
     failing_case: str = ""
+    # True when the critic could not answer. An abstention is not a pass, and the
+    # rejection-rate metric must not count it as one.
+    abstained: bool = False
 
     @property
     def blocking(self) -> bool:
@@ -203,7 +269,8 @@ class Verdict:
     def benign(cls, lens: str, why: str) -> Verdict:
         """An unreachable critic must never block the line -- it just abstains."""
         return cls(lens, False, "none",
-                   f"lens inconclusive ({why}); the remaining lenses stand.")
+                   f"lens inconclusive ({why}); the remaining lenses stand.",
+                   abstained=True)
 
 
 @dataclasses.dataclass
@@ -223,15 +290,42 @@ class RunReport:
     repair_rounds: int = 0
     disambiguation: list[dict] = dataclasses.field(default_factory=list)
     simplifications: list[str] = dataclasses.field(default_factory=list)
-    status: str = "unknown"      # blocked | refuted | proposed | error
+    status: str = "unknown"      # blocked | refuted | needs-human | proposed | error
     notes: list[str] = dataclasses.field(default_factory=list)
+    # The risk assessment that chose this run's lenses and approvers, if any.
+    risk: dict[str, Any] = dataclasses.field(default_factory=dict)
+    # Who accepted the spec at the human gate, in which role, and when.
+    approvals: list[dict] = dataclasses.field(default_factory=list)
+    approvals_missing: list[str] = dataclasses.field(default_factory=list)
+    # One entry per refuted round: the blocking lenses and the diagnosed cause.
+    triage: list[dict] = dataclasses.field(default_factory=list)
+    started_at: str = ""
+    finished_at: str = ""
+    # Which agent built the change, when it was not the built-in Develop station:
+    # name, vendor, version, the base commit, and the files each step touched.
+    builder: dict[str, Any] = dataclasses.field(default_factory=dict)
+    # Tokens (and any vendor-reported cost) per model call, for cost metrics.
+    # Counts only: no prompts, no responses.
+    usage: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    # The change as read from git (files, blobs, line counts), the deterministic
+    # review of it, who approved it (route "ai" or "human", and why), and the
+    # project's checks with any e2e artifacts kept.
+    change: dict[str, Any] = dataclasses.field(default_factory=dict)
+    approval: dict[str, Any] = dataclasses.field(default_factory=dict)
+    checks: dict[str, Any] = dataclasses.field(default_factory=dict)
 
     @property
     def blocking(self) -> list[Verdict]:
         return [v for v in self.verdicts if v.blocking]
 
+    @property
+    def questions(self) -> list[dict]:
+        """Every question Disambiguate asked, answered or not."""
+        gate = next((s for s in self.steps if s.station == "ST-02"), None)
+        return list(gate.data.get("questions") or []) if gate else []
+
     def to_dict(self) -> dict:
-        return {
+        out = {
             "feature": self.feature,
             "status": self.status,
             "repair_rounds": self.repair_rounds,
@@ -240,7 +334,21 @@ class RunReport:
             "steps": [dataclasses.asdict(s) for s in self.steps],
             "verdicts": [dataclasses.asdict(v) for v in self.verdicts],
             "notes": self.notes,
+            "risk": self.risk,
+            "approvals": self.approvals,
+            "approvals_missing": self.approvals_missing,
+            "triage": self.triage,
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
         }
+        if self.builder:
+            out["builder"] = self.builder
+        if self.usage:
+            out["usage"] = self.usage
+        for key in ("change", "approval", "checks"):
+            if getattr(self, key):
+                out[key] = getattr(self, key)
+        return out
 
     def render(self) -> str:
         return json.dumps(self.to_dict(), indent=2, ensure_ascii=False, sort_keys=True) + "\n"
@@ -257,14 +365,29 @@ def disambiguation_path(root: str | pathlib.Path, feature: str) -> pathlib.Path:
     return pathlib.Path(root) / ".keelspec" / "disambiguations" / f"{feature}.json"
 
 
-def write_questions(root: str | pathlib.Path, feature: str, questions: list[dict]) -> pathlib.Path:
+def write_questions(root: str | pathlib.Path, feature: str, questions: list[dict],
+                    *, required_roles: list[str] | tuple[str, ...] = ()) -> pathlib.Path:
+    """Write (or rewrite) the gate file. Answers and approvals already in it survive.
+
+    ``required_roles`` adds one approval slot per role. "A human was in the loop" is
+    not accountability; a named person in a named role accepting the spec is.
+    """
     path = disambiguation_path(root, feature)
     path.parent.mkdir(parents=True, exist_ok=True)
     existing = read_resolutions(root, feature)
+    signed = {a["role"]: a for a in read_approvals(root, feature)}
+    instructions = "Fill in every \"answer\"."
+    if required_roles:
+        instructions += (" Each listed role must then put a name in \"by\" to accept "
+                         "the spec.")
     payload = {
         "feature": feature,
         "status": "pending",
-        "instructions": "Fill in every \"answer\". Re-run orchestrate when done.",
+        "instructions": instructions + " Re-run orchestrate when done.",
+        "approvals": [
+            signed.get(role) or {"role": role, "by": "", "at": ""}
+            for role in required_roles
+        ],
         "questions": [
             {
                 "id": q.get("id") or f"q{i + 1}",
@@ -294,6 +417,27 @@ def read_resolutions(root: str | pathlib.Path, feature: str) -> dict[str, str]:
             out[q.get("id", "")] = answer
             if q.get("dimension"):
                 out[q["dimension"]] = answer
+    return out
+
+
+def read_approvals(root: str | pathlib.Path, feature: str) -> list[dict]:
+    """Approvals a person has signed in the gate file: entries with a role and a name.
+
+    The name is self-asserted -- the file is plain JSON. What makes it evidence is
+    that it is committed: the commit that fills in "by" carries its author.
+    """
+    path = disambiguation_path(root, feature)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out = []
+    for entry in payload.get("approvals") or []:
+        if not isinstance(entry, dict):
+            continue
+        role, by = (entry.get("role") or "").strip(), (entry.get("by") or "").strip()
+        if role and by:
+            out.append({"role": role, "by": by, "at": (entry.get("at") or "").strip()})
     return out
 
 
@@ -336,9 +480,13 @@ class StubRunner:
     """
 
     def __init__(self, verdicts: dict[str, dict] | None = None,
-                 questions: list[dict] | None = None):
+                 questions: list[dict] | None = None,
+                 triage: dict | None = None, approve: bool = False):
+        self._approve = approve
         self._verdicts = verdicts or {}
         self._questions = questions or []
+        self._triage = triage or {"cause": "implementation",
+                                  "reasoning": "stub runner does not diagnose"}
         self.calls: list[tuple[str, str]] = []
 
     def run(self, station: Station, prompt: str, schema: dict | None = None) -> dict:
@@ -363,6 +511,12 @@ class StubRunner:
                 "lens": lens, "refuted": False, "severity": "none",
                 "reason": "stub runner does not reason", "failing_case": "",
             })
+        if schema is TRIAGE_SCHEMA:
+            return dict(self._triage)
+        if schema is APPROVAL_SCHEMA:
+            # Never approves unless a test says so: a stub has read nothing.
+            return {"approve": self._approve, "reasoning": "stub approver",
+                    "concerns": []}
         return {"text": "(stub)"}
 
 
@@ -394,7 +548,13 @@ class Orchestrator:
                  max_repair: int | None = None,
                  extra_lens: Callable[[str], dict] | None = None,
                  clean: bool = True,
-                 on_phase: Callable[[str], None] | None = None):
+                 lenses: list[str] | tuple[str, ...] | None = None,
+                 required_approvers: list[str] | tuple[str, ...] = (),
+                 approvals: list[dict] | None = None,
+                 risk: dict | None = None,
+                 on_phase: Callable[[str], None] | None = None,
+                 deterministic_lenses: dict[str, Callable[[], dict]] | None = None,
+                 tools_station: Callable[[], dict] | None = None):
         self.runner = runner
         self.brief = brief
         self.resolutions = resolutions or {}
@@ -403,7 +563,23 @@ class Orchestrator:
         # spots. Joins the SAME refute/repair logic as the native lenses.
         self.extra_lens = extra_lens
         self.clean_enabled = clean
+        # A typo in a risk tier must not quietly run fewer critics than intended.
+        unknown = sorted(set(lenses or ()) - set(LENS_NAMES))
+        if unknown:
+            raise ValueError(f"unknown lens(es) {unknown}; known: {list(LENS_NAMES)}")
+        self.lenses = [(n, a) for n, a in LENSES if lenses is None or n in lenses]
+        self.required_approvers = list(required_approvers)
+        self.approvals = list(approvals or [])
+        self.risk = dict(risk or {})
         self.on_phase = on_phase or (lambda _phase: None)
+        # Lenses that are code, not models (the policy lens for an agent). They join
+        # Verify alongside the configured lenses and are never dropped by a risk
+        # tier's lens list: they are cheap, exact, and the point of an agent run.
+        self.deterministic_lenses = dict(deterministic_lenses or {})
+        self.tools_station = tools_station
+        # Verify fans out across threads, so usage is collected under a lock.
+        self._usage: list[dict] = []
+        self._usage_lock = threading.Lock()
 
     # ── individual stations ──────────────────────────────────────────────
     def _step(self, station_id: str, phase: str, prompt: str,
@@ -411,6 +587,12 @@ class Orchestrator:
         station = BY_ID[station_id]
         try:
             data = self.runner.run(station, prompt, schema)
+            # A runner may report what the call cost under a reserved key. It is
+            # lifted out here so it never reaches a step's data or a verdict.
+            usage = data.pop("_usage", None) if isinstance(data, dict) else None
+            if usage:
+                with self._usage_lock:
+                    self._usage.append({"station": station.id, "phase": phase, **usage})
             return StepResult(station.id, phase, True, data)
         except Exception as exc:
             return StepResult(station.id, phase, False, {}, str(exc))
@@ -470,6 +652,14 @@ class Orchestrator:
             DEVELOP_SCHEMA,
         )
 
+    def tools(self) -> StepResult:
+        """ST-04c, for an agent: generate missing MCP servers, list missing fixtures."""
+        self.on_phase("Tools")
+        try:
+            return StepResult("ST-04c", "Tools", True, self.tools_station())
+        except Exception as exc:
+            return StepResult("ST-04c", "Tools", False, {}, str(exc))
+
     def clean(self, feature: str, dev: dict) -> StepResult:
         """Simplify what Develop produced, without changing what it does.
 
@@ -512,12 +702,16 @@ class Orchestrator:
         )
 
     def verify(self, feature: str, dev: dict, test: dict) -> list[Verdict]:
-        """The four lenses, in parallel, each trying to refute."""
+        """The configured lenses, in parallel, each trying to refute."""
         self.on_phase("Verify")
         context = (f"Feature: {feature}\n"
                    f"Diff summary: {dev.get('diff_summary', '(none)')}\n"
                    f"Tests added: {', '.join(test.get('tests_added') or []) or '(none)'}\n"
                    f"Coverage notes: {test.get('coverage_notes', '(none)')}")
+        # Without the rules and constraints around the feature, a critic can only
+        # judge the change against itself. The cross-provider critic does not get
+        # them: it is a third party, and what leaves for one should be the minimum.
+        native = context + (f"\nProduct context: {self.brief[:3000]}" if self.brief else "")
 
         def make(lens: str, ask: str) -> Callable[[], Verdict]:
             def task() -> Verdict:
@@ -525,7 +719,7 @@ class Orchestrator:
                     "ST-06", "Verify",
                     f'You are an ADVERSARIAL reviewer using the "{lens}" lens. Try to '
                     f"REFUTE this change -- default to refuted=true if you are not "
-                    f"convinced it is correct and safe. {ask}\n\n{context}",
+                    f"convinced it is correct and safe. {ask}\n\n{native}",
                     VERDICT_SCHEMA,
                 )
                 if not step.ok:
@@ -533,8 +727,19 @@ class Orchestrator:
                 return Verdict.from_dict(step.data, lens)
             return task
 
-        tasks: list[Callable[[], Verdict]] = [make(lens, ask) for lens, ask in LENSES]
-        names = [lens for lens, _ in LENSES]
+        tasks: list[Callable[[], Verdict]] = [make(lens, ask) for lens, ask in self.lenses]
+        names = [lens for lens, _ in self.lenses]
+
+        for name, check in self.deterministic_lenses.items():
+            def det(name: str = name, check: Callable[[], dict] = check) -> Verdict:
+                try:
+                    return Verdict.from_dict(check(), name)
+                except Exception as exc:
+                    # Fail closed: a check that cannot run has not shown the change
+                    # safe. Unlike a model critic, it does not get to abstain.
+                    return Verdict(name, True, "major", f"lens could not run: {exc}")
+            tasks.append(det)
+            names.append(name)
 
         if self.extra_lens is not None:
             def cross() -> Verdict:
@@ -552,6 +757,47 @@ class Orchestrator:
                 out.append(Verdict.benign(lens, "no verdict returned"))
         return out
 
+    def triage(self, feature: str, blocking: list[Verdict], design: dict) -> dict:
+        """Decide what kind of failure this is before anyone retries it.
+
+        Repeated refutation is evidence, and the cheapest reading of it -- "the code
+        is wrong, try again" -- is often not the true one. Returns a dict with
+        ``cause``, ``reasoning`` and ``ask``. A triage station that cannot answer
+        falls back to implementation, which is what the line did before triage
+        existed: an unreachable station must not become an outage.
+        """
+        self.on_phase("Triage")
+        findings = "\n".join(
+            f"- [{v.lens}/{v.severity}] {v.reason}"
+            + (f" (failing case: {v.failing_case})" if v.failing_case else "")
+            for v in blocking)
+        step = self._step(
+            "ST-06b", "Triage",
+            f"Adversarial review refuted the change for '{feature}'. Before anyone "
+            f"retries, decide WHY. Choose exactly one cause:\n"
+            f"- requirement: the acceptance criteria are defective, contradictory or "
+            f"missing something upstream\n"
+            f"- design: the architecture or approach cannot satisfy them\n"
+            f"- dependency: something outside this change is missing or unavailable\n"
+            f"- environment: test data, environment or tooling is inadequate\n"
+            f"- implementation: the code is wrong and a developer could fix it as "
+            f"specified\n"
+            f"- model: the task is beyond what the building model can do reliably\n"
+            f"- business_decision: a person has to decide something the spec does "
+            f"not\n\n"
+            f"If it is not implementation, say in `ask` exactly what a person must "
+            f"answer or do.\n\nFindings:\n{findings}\n\n"
+            f"Design: {json.dumps(design)[:2500]}\n\n{self.brief[:2000]}",
+            TRIAGE_SCHEMA,
+        )
+        cause = step.data.get("cause") if step.ok else None
+        if cause not in CAUSES:
+            return {"cause": "implementation", "ask": "",
+                    "reasoning": f"triage inconclusive ({step.error or 'no cause'}); "
+                                 "repairing as implementation."}
+        return {"cause": cause, "reasoning": step.data.get("reasoning") or "",
+                "ask": step.data.get("ask") or ""}
+
     def repair(self, feature: str, blocking: list[Verdict]) -> StepResult:
         self.on_phase("Repair")
         findings = "\n".join(
@@ -567,7 +813,19 @@ class Orchestrator:
 
     # ── the line ─────────────────────────────────────────────────────────
     def run(self, feature: str, *, block_on_unresolved: bool = True) -> RunReport:
-        """Run the line for one feature.
+        """Run the line for one feature, and stamp when it started and stopped."""
+        report = RunReport(feature=feature, risk=dict(self.risk),
+                           started_at=_now())
+        self._usage = []
+        try:
+            self._run(report, feature, block_on_unresolved)
+        finally:
+            report.finished_at = _now()
+            report.usage = list(self._usage)
+        return report
+
+    def _run(self, report: RunReport, feature: str, block_on_unresolved: bool) -> None:
+        """The line itself.
 
         ``block_on_unresolved`` (default True) is the human gate: any question the
         Disambiguate station cannot answer from the brief stops the run before Design,
@@ -577,14 +835,16 @@ class Orchestrator:
         human judgement to the concrete PR (its gates and the merge) rather than a set
         of abstract pre-build questions. The open questions ride along on the report
         so the caller can surface them for the record.
-        """
-        report = RunReport(feature=feature)
 
+        Required approvals are NOT advisory. A risk tier that names accountable roles
+        has said who must accept the spec; an autonomous run does not get to decide
+        that nobody needs to.
+        """
         brief = self.understand(feature)
         report.steps.append(brief)
         if not brief.ok:
             report.status = "error"
-            return report
+            return
 
         gate, unresolved = self.disambiguate(feature, brief.data)
         report.steps.append(gate)
@@ -596,20 +856,45 @@ class Orchestrator:
                 report.notes.append(
                     f"{len(unresolved)} question(s) need a human answer before design; "
                     "re-run with resolutions to continue.")
-                return report
+                return
             report.notes.append(
                 f"{len(unresolved)} open question(s) recorded but NOT blocking "
                 "(advisory gate): proceeding to build on the versioned intent — the "
                 "PR's gates and the human merge are the judge.")
 
+        signed = {a.get("role") for a in self.approvals if a.get("by")}
+        report.approvals = [a for a in self.approvals
+                            if a.get("by") and a.get("role") in self.required_approvers]
+        report.approvals_missing = [r for r in self.required_approvers if r not in signed]
+        if report.approvals_missing:
+            report.status = "blocked"
+            report.notes.append(
+                "the spec needs accepting before design by: "
+                + ", ".join(report.approvals_missing) + ".")
+            return
+
         design = self.design(feature, brief.data)
         report.steps.append(design)
         if not design.ok:
             report.status = "error"
-            return report
+            return
 
         dev = self.develop(feature, design.data)
         report.steps.append(dev)
+        if not dev.ok:
+            # Testing and attacking a change that was never made proves nothing.
+            report.status = "error"
+            report.notes.append(f"Develop failed: {dev.error}")
+            return
+
+        if self.tools_station is not None:
+            tooling = self.tools()
+            report.steps.append(tooling)
+            if not tooling.ok:
+                report.notes.append(f"Tools could not run: {tooling.error}")
+            else:
+                for gap in tooling.data.get("fixtures_missing") or []:
+                    report.notes.append(f"missing fixture: {gap}")
 
         if self.clean_enabled:
             cleaned = self.clean(feature, dev.data)
@@ -628,14 +913,33 @@ class Orchestrator:
         report.steps.append(test)
 
         report.verdicts = self.verify(feature, dev.data, test.data)
-        while report.blocking and report.repair_rounds < self.max_repair:
+        # Triage every refutation, including the last one: when the rounds run out,
+        # the most useful thing the report can say is what kind of failure it was.
+        while report.blocking:
+            diagnosis = self.triage(feature, report.blocking, design.data)
+            report.triage.append({"round": report.repair_rounds,
+                                  "lenses": [v.lens for v in report.blocking],
+                                  **diagnosis})
+            if diagnosis["cause"] not in AUTO_REPAIR:
+                report.status = "needs-human"
+                break
+            if report.repair_rounds >= self.max_repair:
+                break
             report.repair_rounds += 1
             fix = self.repair(feature, report.blocking)
             report.steps.append(fix)
+            if not fix.ok:
+                report.notes.append(f"repair round {report.repair_rounds} failed: {fix.error}")
             report.verdicts = self.verify(feature, fix.data or dev.data, test.data)
 
         self.on_phase("Report")
-        if report.blocking:
+        if report.status == "needs-human":
+            last = report.triage[-1]
+            report.notes.append(
+                f"refuted, and triage puts the cause at '{last['cause']}' -- not "
+                "something another repair round would fix. Routed to a person"
+                + (f": {last['ask']}" if last.get("ask") else "."))
+        elif report.blocking:
             report.status = "refuted"
             report.notes.append(
                 f"still refuted after {report.repair_rounds} repair round(s); "
@@ -645,4 +949,7 @@ class Orchestrator:
             report.notes.append(
                 "the line proposes this change. It is not merged: the gate judges "
                 "and a human decides.")
-        return report
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

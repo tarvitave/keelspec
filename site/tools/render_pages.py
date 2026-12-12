@@ -12,12 +12,18 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from render_blog import page  # noqa: E402  (shared chrome: nav, footer, head)
+from compare_page import BODY as COMPARE_BODY  # noqa: E402
+from demo_page import BODY as DEMO_BODY  # noqa: E402
 from pdlc_page import BODY as PDLC_BODY  # noqa: E402
+from factory_page import BODY as FACTORY_BODY  # noqa: E402
+from playground_page import BODY as PLAYGROUND_BODY  # noqa: E402
+from playground_page import extra_head as playground_head  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "public"
 UPDATED = "23 August 2026"
 
 PAGES: dict[str, tuple[str, str, str]] = {}
+HEADS: dict[str, str] = {}      # extra <head> content for pages that need it
 
 
 def prose(title: str, body: str, updated: bool = True) -> str:
@@ -50,11 +56,13 @@ service for others. Reasonable crawling that respects
 <a href="/robots.txt">robots.txt</a> is welcome.</p>
 
 <h2 id="software">The software</h2>
-<p>KeelSpec is distributed under the <strong>GNU Lesser General Public License, version 3 or
-later</strong>. That licence &mdash; not this page &mdash; governs your rights to use, modify and
-redistribute the software. In particular, importing KeelSpec as a library or running it in your
-CI places no obligation on your own project beyond the notice. The full text ships with the package and is
-available in the <a href="https://github.com/Tech-Res-Group/keelspec/blob/main/LICENSE">repository</a>.</p>
+<p>KeelSpec is distributed under the <strong>Apache License, version 2.0</strong>. That
+licence &mdash; not this page &mdash; governs your rights to use, modify and redistribute the
+software. In particular, importing KeelSpec as a library or running it in your CI places no
+obligation on your own project beyond the notice. Versions up to 0.6.3, published as
+<code>fastpdlc</code>, were licensed under the GNU Lesser General Public License, version 3 or
+later. The full text ships with the package and is
+available in the <a href="https://github.com/tarvitave/keelspec/blob/main/LICENSE">repository</a>.</p>
 <p>The software is provided <strong>as is, without warranty of any kind</strong>, as set out in
 the licence. Nothing on this site modifies or expands that licence.</p>
 
@@ -89,7 +97,7 @@ date above. Continuing to use the site after a change constitutes acceptance.</p
 
 <h2>Contact</h2>
 <p>Questions about these terms: <a href="/contact.html">contact us</a>, or open an issue on
-<a href="https://github.com/Tech-Res-Group/keelspec/issues">GitHub</a>.</p>
+<a href="https://github.com/tarvitave/keelspec/issues">GitHub</a>.</p>
 """))
 
 # ── SMS opt-in ───────────────────────────────────────────────────────────────
@@ -203,7 +211,7 @@ migration cannot afford to lose any of its bespoke checks.</p>
 
 <h2>Get in touch</h2>
 <p>Bugs and feature requests belong on
-<a href="https://github.com/Tech-Res-Group/keelspec/issues">GitHub</a>, where they are public and
+<a href="https://github.com/tarvitave/keelspec/issues">GitHub</a>, where they are public and
 tracked. Anything else, use the <a href="/contact.html">contact page</a>.</p>
 """, updated=False))
 
@@ -272,9 +280,9 @@ PAGES["contact.html"] = (
     <h2>Other ways</h2>
     <ul>
       <li><strong>Bugs and features</strong> &mdash;
-        <a href="https://github.com/Tech-Res-Group/keelspec/issues">GitHub issues</a></li>
+        <a href="https://github.com/tarvitave/keelspec/issues">GitHub issues</a></li>
       <li><strong>Source and releases</strong> &mdash;
-        <a href="https://github.com/Tech-Res-Group/keelspec">github.com/Tech-Res-Group/keelspec</a></li>
+        <a href="https://github.com/tarvitave/keelspec">github.com/tarvitave/keelspec</a></li>
       <li><strong>Packages</strong> &mdash;
         <a href="https://pypi.org/project/keelspec/">PyPI</a></li>
       <li><strong>Email</strong> &mdash; marketing@keelspec.com</li>
@@ -296,11 +304,42 @@ PAGES["lifecycle.html"] = (
     PDLC_BODY)
 
 
+PAGES["get-started.html"] = (
+    "Get started: one business process, end to end — KeelSpec",
+    "A twenty-minute walkthrough: AI agents, MCP tool servers, policies, a workflow, "
+    "scenarios, the agent inventory and evidence, on one payments exception process.",
+    prose("Get started", DEMO_BODY, updated=False))
+
+
+PAGES["compare.html"] = (
+    "How KeelSpec compares — KeelSpec",
+    "Where KeelSpec sits beside agent platforms, AI governance tools, guardrails, MCP "
+    "gateways, agent frameworks and spec-driven development tools.",
+    prose("How it compares", COMPARE_BODY, updated=False))
+
+
+PAGES["playground.html"] = (
+    "Playground: run KeelSpec live — KeelSpec",
+    "Edit the policies, agent and workflow of a governed payments process, validate and "
+    "simulate them, then run it against real MCP tool servers and a real model, and decide "
+    "the approval yourself.",
+    PLAYGROUND_BODY)
+HEADS["playground.html"] = playground_head()
+
+
+PAGES["factory.html"] = (
+    "The factory: AI approval for low-risk changes — KeelSpec",
+    "Run a backlog of features down the governed line at once, review each change "
+    "against escalation rules, let an AI approver sign off only what is provably low "
+    "risk, and let CI merge after keelspec merge-check. With a one-minute offline demo.",
+    prose("The factory", FACTORY_BODY, updated=False))
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     for filename, (title, desc, body) in PAGES.items():
         (OUT / filename).write_text(
-            page(title, desc, body, "/" + filename),
+            page(title, desc, body, "/" + filename, HEADS.get(filename, "")),
             encoding="utf-8", newline="\n")
         print(f"  wrote public/{filename}")
     return 0

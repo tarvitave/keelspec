@@ -1,0 +1,27 @@
+# The canonical governed-agent example: a payments exceptions investigator, and the
+# workflow that handles an exception end to end around it.
+# `presets: [agents]` adds the agents, tools, policies and scenarios types and the
+# PAC-070..077 checks; `workflows` adds WF- and PAC-080..089. Rules, constraints and
+# terms are this project's own types.
+product_dir: product
+output: build/product.generated.json
+presets: [agents, workflows]
+types:
+  - name: rules
+    dir: rules
+    id_prefix: "BR-"
+    required: [id, title, statement]
+    fields: [title, statement]
+  - name: constraints
+    dir: constraints
+    id_prefix: "CON-"
+    required: [id, title, statement]
+    fields: [title, statement]
+  - name: terms
+    dir: terms
+    id_prefix: "TERM-"
+    required: [id, term, definition]
+    fields: [term, definition, see_also]
+    references:
+      - field: see_also
+        to: terms

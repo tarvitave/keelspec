@@ -14,15 +14,17 @@ Three surfaces, in increasing order of ambition:
 * ``index`` / ``lsp`` / ``mcp`` — the same validated graph, answered for an editor
   and for an agent. Both delegate every verdict to ``validate``: there is one judge.
 * ``orchestration`` — the agent-built lifecycle: Understand → Disambiguate (a
-  human gate) → Design → Develop → Test → adversarial Verify, with bounded repair.
-  Needs ``keelspec[agents]``; nothing else does.
+  human gate, signed by named roles) → Design → Develop → Test → adversarial
+  Verify → Triage, with bounded repair. ``risk`` decides how much of it a feature
+  gets; ``metrics`` adds up what it did. Needs ``keelspec[agents]``; nothing else
+  does.
 
 The gate is never an agent. A judge that could be persuaded could not produce
 evidence, so every station past it is deterministic or human by construction.
 """
 from __future__ import annotations
 
-from .config import ArtifactType, Config, Reference, load_config
+from .config import ArtifactType, Config, Delivery, Reference, RiskTier, load_config
 from .diagnostics import CODES, Diagnostic, Report, register
 from .engine import build, load, render_bundle, validate
 from .evidence import build_record
@@ -31,21 +33,25 @@ from .evidence import verify as verify_evidence
 from .index import Artifact, Edge, Location, ProductIndex
 from .orchestration import (
     CLEAN_SCHEMA,
+    LENS_NAMES,
     LENSES,
     ROSTER,
+    TRIAGE_SCHEMA,
     Orchestrator,
     Runner,
     RunReport,
     Station,
     StubRunner,
     Verdict,
+    read_approvals,
     read_resolutions,
     save_report,
     write_questions,
 )
 from .plugin import Registry, load_plugin
+from .risk import Assessment, assess
 
-__version__ = "0.7.0"
+__version__ = "1.1.1"
 
 __all__ = [
     # the agent-built lifecycle
@@ -53,12 +59,16 @@ __all__ = [
     # diagnostics
     "CODES",
     "LENSES",
+    "LENS_NAMES",
     "ROSTER",
+    "TRIAGE_SCHEMA",
     # the resolved graph, with positions
     "Artifact",
     # config
     "ArtifactType",
+    "Assessment",
     "Config",
+    "Delivery",
     "Diagnostic",
     "Edge",
     "Location",
@@ -68,12 +78,14 @@ __all__ = [
     # plugins
     "Registry",
     "Report",
+    "RiskTier",
     "RunReport",
     "Runner",
     "Station",
     "StubRunner",
     "Verdict",
     "__version__",
+    "assess",
     # engine
     "build",
     # evidence
@@ -81,6 +93,7 @@ __all__ = [
     "load",
     "load_config",
     "load_plugin",
+    "read_approvals",
     "read_resolutions",
     "register",
     "render_bundle",

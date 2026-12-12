@@ -292,9 +292,9 @@ def test_pipeline_runs_the_stations_in_order():
     assert report.status == "proposed"
     assert [s.station for s in report.steps] == [
         "ST-01", "ST-02", "ST-03", "ST-04", "ST-04b", "ST-05"]
-    # all four lenses ran, and none of them shipped an opinion it did not have
+    # every lens ran, and none of them shipped an opinion it did not have
     assert [v.lens for v in report.verdicts] == [
-        "correctness", "coverage", "security", "reproduce"]
+        "correctness", "coverage", "security", "reproduce", "integrity"]
     assert report.repair_rounds == 0
 
 
@@ -409,12 +409,20 @@ def test_the_orchestrator_cannot_merge_anything():
     from keelspec import orchestration
     from keelspec.orchestration import Orchestrator, StubRunner
 
-    report = Orchestrator(StubRunner()).run("FEAT-refunds")
+    runner = StubRunner(approve=True)
+    report = Orchestrator(runner).run("FEAT-refunds")
     assert report.status in {"proposed", "refuted", "blocked", "error"}
-    # no station on the line past the gate is an agent
+    # no station on the line past the gate is an agent...
     for sid in ("ST-07", "ST-08", "ST-09", "ST-10"):
         assert orchestration.BY_ID[sid].kind != orchestration.AGENT
     assert orchestration.BY_ID["ST-09"].kind == orchestration.HUMAN
+    # ...except the AI approver, which the line itself never calls: only
+    # keelspec.approval.decide does, after the deterministic gate has said yes.
+    after_gate = [s.id for s in orchestration.ROSTER[orchestration.ROSTER.index(
+        orchestration.BY_ID["ST-07"]):] if s.kind == orchestration.AGENT]
+    assert after_gate == ["ST-08b"]
+    assert "ST-08b" not in {sid for sid, _ in runner.calls}
+    assert report.approval == {}
 
 
 # ── the coding sandbox ───────────────────────────────────────────────────────
@@ -503,7 +511,7 @@ def test_cross_provider_verdict_joins_the_refute_logic():
     report = Orchestrator(StubRunner(), extra_lens=refusing_lens,
                           max_repair=1).run("FEAT-refunds")
 
-    assert len(report.verdicts) == 5                      # four native + one diverse
+    assert len(report.verdicts) == 6                      # five native + one diverse
     assert report.status == "refuted"
     assert report.repair_rounds == 1
     assert [v.lens for v in report.blocking] == ["cross-provider(openrouter)"]
@@ -758,7 +766,7 @@ def test_cli_orchestrate_dry_run_needs_no_network(tmp_path, capsys):
     report = json.loads(capsys.readouterr().out)
     assert report["status"] == "proposed"
     assert [v["lens"] for v in report["verdicts"]] == [
-        "correctness", "coverage", "security", "reproduce"]
+        "correctness", "coverage", "security", "reproduce", "integrity"]
 
 
 def test_cli_rejects_a_malformed_resolve_flag(tmp_path, capsys):
@@ -1204,8 +1212,9 @@ def test_inserting_the_cleaner_did_not_renumber_the_roster():
     from keelspec.orchestration import BY_ID, ROSTER
 
     ids = [s.id for s in ROSTER]
-    assert ids == ["ST-01", "ST-02", "ST-03", "ST-04", "ST-04b",
-                   "ST-05", "ST-06", "ST-07", "ST-08", "ST-09", "ST-10"]
+    assert ids == ["ST-01", "ST-02", "ST-03", "ST-04", "ST-04b", "ST-04c",
+                   "ST-05", "ST-06", "ST-06b", "ST-07", "ST-08", "ST-08b", "ST-09",
+                   "ST-10"]
     assert BY_ID["ST-05"].name == "Test"          # unchanged by the insertion
     assert BY_ID["ST-06"].name == "Verify"
     assert BY_ID["ST-08"].name == "CI gates"
@@ -1329,6 +1338,8 @@ def test_claude_runner_survives_a_haiku_station_end_to_end():
     runner = ClaudeRunner(api_key="test")
     runner._client = _PickyClient(_PickyMessages(_Resp([_Block("hi")]), reject=("thinking", "effort")))
     out = runner.run(BY_ID["ST-01"], "understand")   # haiku station
+    # Usage rides along under a reserved key that Orchestrator._step lifts out.
+    assert out.pop("_usage")["model"] == BY_ID["ST-01"].model
     assert out == {"text": "hi"}
     calls = runner._client.messages.calls
     assert "thinking" not in calls[-1]                # last (successful) call sent neither
@@ -1392,7 +1403,9 @@ def test_openai_runner_text_when_no_schema(monkeypatch):
     from keelspec.orchestration import BY_ID
     monkeypatch.setattr(runners, "openai_chat", lambda *a, **k: _oai_msg("hello"))
     r = runners.OpenAIRunner("https://gw/v1", api_key="k")
-    assert r.run(BY_ID["ST-01"], "understand") == {"text": "hello"}
+    out = r.run(BY_ID["ST-01"], "understand")
+    assert out.pop("_usage") == {"model": "auto"}          # no usage block in the reply
+    assert out == {"text": "hello"}
 
 
 def test_openai_coding_runner_writes_files_via_tool_loop(monkeypatch, tmp_path):

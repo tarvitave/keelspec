@@ -83,12 +83,16 @@ def completions_at(index: ProductIndex, rel_path: str, text: str, line_no: int, 
     field_name = field_at(lines, line_no)
     if not field_name:
         return []
-    target = index.target_type(type_name, field_name)
+    targets = index.target_types(type_name, field_name)
+
+    def found(value: str):
+        return next((a for to in targets if (a := index.get(value, to))), None)
+
     return [
         Completion(
             label=value,
-            detail=target or f"{field_name} value",
-            documentation=(art.summary() if (art := index.get(value, target)) else ""),
+            detail=(art.type_name if (art := found(value)) else f"{field_name} value"),
+            documentation=(art.summary() if art else ""),
         )
         for value in index.allowed_values(type_name, field_name)
     ]
@@ -213,7 +217,7 @@ def serve(  # pragma: no cover - protocol glue; needs the optional pygls extra
 
     from . import __version__
     from .config import load_config
-    from .plugin import load_plugin
+    from .plugin import load_plugin, resolve_plugin
 
     root_path = pathlib.Path(root).resolve()
     server = LanguageServer("keelspec", __version__)
@@ -231,8 +235,10 @@ def serve(  # pragma: no cover - protocol glue; needs the optional pygls extra
 
     def index(refresh: bool = False) -> ProductIndex:
         if refresh or state["index"] is None:
-            config = load_config(root_path / config_path if not pathlib.Path(config_path).is_absolute() else config_path)
-            state["index"] = ProductIndex.build(config, root_path, load_plugin(plugin))
+            cfg = config_path if pathlib.Path(config_path).is_absolute() else root_path / config_path
+            config = load_config(cfg)
+            state["index"] = ProductIndex.build(config, root_path,
+                                                load_plugin(resolve_plugin(plugin, config, cfg)))
         return state["index"]
 
     def to_range(loc: Location):

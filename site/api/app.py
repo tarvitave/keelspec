@@ -14,12 +14,14 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
+import httpx
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import (HTMLResponse, JSONResponse, RedirectResponse,
-                               StreamingResponse)
+                               Response, StreamingResponse)
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, Field
 
@@ -30,6 +32,13 @@ from admin import router as admin_router
 
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
 IP_SALT = os.getenv("IP_SALT", "change-me")
+
+# The playground runs in its own container on a private network. This API is its only
+# way in: it holds the email gate and passes on hashes, never an address or an IP.
+PLAYGROUND_URL = os.getenv("PLAYGROUND_URL", "http://playground:8100")
+PLAY_EMAIL_COOKIE = "play_email"
+_play_signer = URLSafeTimedSerializer(os.getenv("SESSION_SECRET", "") or "unset",
+                                      salt="keelspec-playground")
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$")
 
@@ -257,3 +266,75 @@ def export_leads(authorization: str = Header(default="")) -> StreamingResponse:
     buf.seek(0)
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": 'attachment; filename="leads.csv"'})
+
+
+# ── the playground ───────────────────────────────────────────────────────────
+class PlayUnlock(BaseModel):
+    email: str = Field(max_length=254)
+    company: str = Field(default="", max_length=200)   # honeypot
+
+
+def _play_email(request: Request) -> str:
+    token = request.cookies.get(PLAY_EMAIL_COOKIE, "")
+    if not token:
+        return ""
+    try:
+        return str(_play_signer.loads(token, max_age=30 * 86400))
+    except BadSignature:
+        return ""
+
+
+@app.post("/api/play/unlock")
+def play_unlock(body: PlayUnlock, request: Request) -> JSONResponse:
+    """The email gate for live runs. The address joins the leads list, like a signup."""
+    ip = _client_ip(request)
+    if body.company.strip():
+        return JSONResponse({"ok": True})
+    if _rate_limited(f"play-unlock:{ip}", limit=6):
+        raise HTTPException(status_code=429, detail="too many requests")
+    email = body.email.strip().lower()
+    if not EMAIL_RE.match(email):
+        raise HTTPException(status_code=422, detail="that address does not look right")
+    ip_hash = hashlib.sha256((IP_SALT + ip).encode()).hexdigest()[:16]
+    with store.cursor() as conn:
+        conn.execute(
+            "INSERT INTO leads (email, source, ip_hash, created) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT(email) DO NOTHING",
+            (email, "playground", ip_hash, store.now()),
+        )
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie(PLAY_EMAIL_COOKIE, _play_signer.dumps(email), max_age=30 * 86400,
+                    httponly=True, secure=True, samesite="lax", path="/api/play")
+    return resp
+
+
+@app.api_route("/api/play/{path:path}", methods=["GET", "POST", "PUT", "DELETE"])
+async def play_proxy(path: str, request: Request) -> Response:
+    """Forward to the playground with only what it needs: its own session cookie, and
+    hashes of the visitor's email and IP for its limits."""
+    ip = _client_ip(request)
+    if _rate_limited(f"play:{ip}", limit=900):
+        raise HTTPException(status_code=429, detail="too many requests")
+    headers = {"content-type": request.headers.get("content-type", "application/json"),
+               "x-play-ip": hashlib.sha256((IP_SALT + "play" + ip).encode()).hexdigest()[:16]}
+    email = _play_email(request)
+    if email:
+        headers["x-play-email"] = hashlib.sha256((IP_SALT + email).encode()).hexdigest()[:16]
+    sid = request.cookies.get("play_sid", "")
+    if sid and re.fullmatch(r"[A-Za-z0-9_-]{20,40}", sid):
+        headers["cookie"] = f"play_sid={sid}"
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            upstream = await client.request(
+                request.method, f"{PLAYGROUND_URL}/api/play/{path}",
+                params=request.query_params, content=await request.body(), headers=headers)
+    except httpx.HTTPError:
+        return JSONResponse({"detail": "the playground is not running right now"},
+                            status_code=503)
+    resp = Response(upstream.content, status_code=upstream.status_code,
+                    media_type=upstream.headers.get("content-type", "application/json"))
+    for cookie in upstream.headers.get_list("set-cookie"):
+        if cookie.startswith("play_sid="):
+            resp.headers.append("set-cookie", cookie)
+    resp.headers["cache-control"] = "no-store"
+    return resp

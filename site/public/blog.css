@@ -89,6 +89,16 @@
   background: var(--cream); border: 1px solid #e2d6a8; border-radius: 5px;
   padding: 0.05em 0.35em;
 }
+/* A code block on a standing page (/get-started): dark box, light text. Without
+   this, `.prose code` above paints its cream inline-code background behind the
+   block's light text and the box reads as blank. */
+.prose pre {
+  margin-top: 1.1rem;
+  border: var(--bd); border-radius: var(--r-sm);
+  box-shadow: var(--sh-sm);
+  font-size: 0.82rem;
+}
+.prose pre code { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
 .prose .updated {
   font-family: var(--mono); font-size: 0.82rem; color: var(--muted);
   padding-bottom: 1.4rem; border-bottom: var(--bd);

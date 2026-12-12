@@ -7,3 +7,4 @@ dist/
 
 # site secrets
 site/.env
+site/playground/src/
