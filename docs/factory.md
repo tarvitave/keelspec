@@ -178,6 +178,48 @@ Checks run in the builder's worktree, or in your tree when the built-in builder
 writes there with `--write`. They are your commands, from your repository; a model
 never chooses them.
 
+## What the line reads before it asks
+
+```yaml
+delivery:
+  context:
+    files: [links.code, links.spec]   # fields holding paths, in your vocabulary
+    records: [governed_by]            # fields holding ids of artifacts to include
+    budget: 24000                     # characters across everything read
+    file_budget: 8000                 # characters from any one file or record
+```
+
+Without this, Understand and Disambiguate read the graph and nothing else. A
+feature that is already being built then gets asked what its own code says, and
+the gate blocks on questions a person answers by opening a file.
+
+With it, both stations read the files and records the feature names. Disambiguate
+gets them first-hand, not through Understand's summary. A question the code or a
+cited record settles is not asked: it is recorded as **assumed**, with the file it
+came from, in the run and in the gate file, and handed to Design. If an assumption
+is wrong, fix the code or answer it as a question on the next run.
+
+Each question that stays open has a **severity**. `blocking` stops the line;
+`advisory` names a default and is recorded without blocking. A question with no
+severity blocks. Each also has a **source**, `spec` or `code`, and the gate says
+how many came from each:
+
+```
+Human gate: 4 open question(s): 3 from the spec alone, 1 raised by the code.
+9 settled by what the artifact names (assumed, listed in the gate file).
+```
+
+Most questions coming from the spec alone, on a feature with code behind it, means
+the spec is thin. If nothing was read at all, the gate says to declare `context`.
+
+The field names are yours; KeelSpec knows none of them. A dotted name reaches into
+a mapping. Paths resolve against the repository and then `product_dir`, never
+outside the repository. A record is found by id, by file name, or for a number by
+the first number in its file name, so `governed_by: [16]` finds
+`0016-demo-pages-are-not-indexed.md`. Records are read before files. What does not
+fit the budget is cut with a marker or listed as not read, and the run records
+each path and its size, never the text.
+
 ## Several features: `keelspec line`
 
 ```bash

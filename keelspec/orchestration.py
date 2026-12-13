@@ -127,6 +127,14 @@ AUTO_REPAIR = {"implementation"}
 
 
 # ── typed artifacts ──────────────────────────────────────────────────────────
+# A question is BLOCKING unless it says otherwise: a station that leaves severity
+# out has not said the question can wait, and the gate does not decide for it.
+QUESTION_SEVERITIES = ("blocking", "advisory")
+# Where a question came from. "spec" means the acceptance criteria alone raised it;
+# "code" means reading what the artifact already names did -- a contradiction, or
+# code that could be read two ways. Many from the spec alone is a thin spec.
+QUESTION_SOURCES = ("spec", "code")
+
 DISAMBIGUATION_SCHEMA = {
     "type": "object",
     "properties": {
@@ -138,8 +146,26 @@ DISAMBIGUATION_SCHEMA = {
                     "id": {"type": "string"},
                     "dimension": {"type": "string"},
                     "question": {"type": "string"},
+                    "severity": {"type": "string", "enum": list(QUESTION_SEVERITIES)},
+                    "source": {"type": "string", "enum": list(QUESTION_SOURCES)},
                 },
                 "required": ["dimension", "question"],
+                "additionalProperties": False,
+            },
+        },
+        # Questions the code, a spec or a cited record already answers. Not open:
+        # shown to the person at the gate, never blocking it.
+        "assumed": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "dimension": {"type": "string"},
+                    "question": {"type": "string"},
+                    "answer": {"type": "string"},
+                    "from": {"type": "string"},
+                },
+                "required": ["question", "answer", "from"],
                 "additionalProperties": False,
             },
         },
@@ -148,6 +174,15 @@ DISAMBIGUATION_SCHEMA = {
     "required": ["questions"],
     "additionalProperties": False,
 }
+
+
+def is_advisory(question: dict) -> bool:
+    return question.get("severity") == "advisory"
+
+
+def source_of(question: dict) -> str:
+    """``code`` only when the station said so; anything else counts as the spec."""
+    return "code" if question.get("source") == "code" else "spec"
 
 DESIGN_SCHEMA = {
     "type": "object",
@@ -289,6 +324,13 @@ class RunReport:
     verdicts: list[Verdict] = dataclasses.field(default_factory=list)
     repair_rounds: int = 0
     disambiguation: list[dict] = dataclasses.field(default_factory=list)
+    # Open questions with a reasonable default, recorded and never blocking; and
+    # questions the linked code or a cited record answered, with where from.
+    advisory: list[dict] = dataclasses.field(default_factory=list)
+    assumed: list[dict] = dataclasses.field(default_factory=list)
+    # What Understand and Disambiguate read besides the graph: paths and sizes,
+    # never the text.
+    context: dict[str, Any] = dataclasses.field(default_factory=dict)
     simplifications: list[str] = dataclasses.field(default_factory=list)
     status: str = "unknown"      # blocked | refuted | needs-human | proposed | error
     notes: list[str] = dataclasses.field(default_factory=list)
@@ -345,13 +387,39 @@ class RunReport:
             out["builder"] = self.builder
         if self.usage:
             out["usage"] = self.usage
-        for key in ("change", "approval", "checks"):
+        # Only when present, so a run record from a project that declares no
+        # context keeps the shape it always had.
+        for key in ("change", "approval", "checks", "advisory", "assumed", "context"):
             if getattr(self, key):
                 out[key] = getattr(self, key)
         return out
 
     def render(self) -> str:
         return json.dumps(self.to_dict(), indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+
+    def gate_summary(self) -> str:
+        """One line for the human gate: how many questions block, and where from.
+
+        Mostly-from-the-spec on a feature with code behind it is the thin spec; no
+        context read at all is a project that has not told the line where to look.
+        Both are worth seeing before answering twenty questions.
+        """
+        open_ = self.disambiguation
+        from_code = sum(source_of(q) == "code" for q in open_)
+        line = (f"{len(open_)} open question(s): {len(open_) - from_code} from the spec "
+                f"alone, {from_code} raised by the code.")
+        extra = []
+        if self.assumed:
+            extra.append(f"{len(self.assumed)} settled by what the artifact names "
+                         "(assumed, listed in the gate file)")
+        if self.advisory:
+            extra.append(f"{len(self.advisory)} advisory, not blocking")
+        if extra:
+            line += " " + "; ".join(extra) + "."
+        if not (self.context.get("files") or self.context.get("records")):
+            line += (" No linked code or records were read: declare delivery.context "
+                     "in product.config.yaml so the line reads what a feature names.")
+        return line
 
 
 
@@ -366,11 +434,17 @@ def disambiguation_path(root: str | pathlib.Path, feature: str) -> pathlib.Path:
 
 
 def write_questions(root: str | pathlib.Path, feature: str, questions: list[dict],
-                    *, required_roles: list[str] | tuple[str, ...] = ()) -> pathlib.Path:
+                    *, required_roles: list[str] | tuple[str, ...] = (),
+                    advisory: list[dict] | None = None,
+                    assumed: list[dict] | None = None) -> pathlib.Path:
     """Write (or rewrite) the gate file. Answers and approvals already in it survive.
 
     ``required_roles`` adds one approval slot per role. "A human was in the loop" is
     not accountability; a named person in a named role accepting the spec is.
+
+    ``advisory`` and ``assumed`` are written for the person to read, not answer:
+    an assumption they disagree with is corrected by answering it as a question on
+    the next run, or by fixing the code it was read from.
     """
     path = disambiguation_path(root, feature)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -398,6 +472,13 @@ def write_questions(root: str | pathlib.Path, feature: str, questions: list[dict
             for i, q in enumerate(questions)
         ],
     }
+    if advisory:
+        payload["advisory"] = [{"dimension": q.get("dimension", ""),
+                                "question": q.get("question", "")} for q in advisory]
+    if assumed:
+        payload["assumed"] = [{"question": a.get("question", ""),
+                               "answer": a.get("answer", ""),
+                               "from": a.get("from", "")} for a in assumed]
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
                     encoding="utf-8", newline="\n")
     return path
@@ -481,10 +562,12 @@ class StubRunner:
 
     def __init__(self, verdicts: dict[str, dict] | None = None,
                  questions: list[dict] | None = None,
-                 triage: dict | None = None, approve: bool = False):
+                 triage: dict | None = None, approve: bool = False,
+                 assumed: list[dict] | None = None):
         self._approve = approve
         self._verdicts = verdicts or {}
         self._questions = questions or []
+        self._assumed = assumed or []
         self._triage = triage or {"cause": "implementation",
                                   "reasoning": "stub runner does not diagnose"}
         self.calls: list[tuple[str, str]] = []
@@ -493,7 +576,8 @@ class StubRunner:
         self.calls.append((station.id, prompt[:60]))
 
         if schema is DISAMBIGUATION_SCHEMA:
-            return {"questions": self._questions, "reasoning": "stub"}
+            return {"questions": self._questions, "assumed": self._assumed,
+                    "reasoning": "stub"}
         if schema is DESIGN_SCHEMA:
             return {"approach": "(stub design)", "files": [],
                     "criteria_to_tests": [], "risks": []}
@@ -544,6 +628,7 @@ class Orchestrator:
     MAX_REPAIR = 2
 
     def __init__(self, runner: Runner, brief: str = "", *,
+                 context: str = "",
                  resolutions: dict[str, str] | None = None,
                  max_repair: int | None = None,
                  extra_lens: Callable[[str], dict] | None = None,
@@ -557,6 +642,11 @@ class Orchestrator:
                  tools_station: Callable[[], dict] | None = None):
         self.runner = runner
         self.brief = brief
+        # What the artifact already names -- its code, specs, governing records --
+        # read before anyone is asked anything (``keelspec.context``). Given to
+        # Understand and Disambiguate only: Verify judges a diff, and the third-party
+        # critic gets the minimum.
+        self.context = context
         self.resolutions = resolutions or {}
         self.max_repair = self.MAX_REPAIR if max_repair is None else max_repair
         # A critic from a different provider, so it cannot share the builder's blind
@@ -577,6 +667,7 @@ class Orchestrator:
         # tier's lens list: they are cheap, exact, and the point of an agent run.
         self.deterministic_lenses = dict(deterministic_lenses or {})
         self.tools_station = tools_station
+        self._assumed: list[dict] = []
         # Verify fans out across threads, so usage is collected under a lock.
         self._usage: list[dict] = []
         self._usage_lock = threading.Lock()
@@ -605,40 +696,65 @@ class Orchestrator:
             f"validated product graph: the rules it depends on, the terms it uses, and "
             f"what already exists that it must integrate with. Produce a tight brief: "
             f"the acceptance criteria VERBATIM, the invariants and failure semantics if "
-            f"it is critical, and the reverse edges. Do NOT write code.\n\n{self.brief}",
+            f"it is critical, and the reverse edges. If code, specs or records are "
+            f"included below, say what they already decide -- that is part of the "
+            f"brief. Do NOT write code.\n\n{self.brief}"
+            + (f"\n\n{self.context}" if self.context else ""),
         )
 
     def disambiguate(self, feature: str, brief: dict) -> tuple[StepResult, list[dict]]:
-        """The human gate. Returns unresolved questions; a non-empty list blocks.
+        """The human gate. Returns the unresolved BLOCKING questions; a non-empty
+        list blocks. Advisory questions and assumptions stay on the step's data.
 
         A blocking human gate cannot live inside one autonomous run, so this is
         two-phase by construction: run once to surface the questions, have a person
         answer them, run again with `resolutions` supplied.
+
+        The artifact's own context is given here directly, not only through
+        Understand's summary of it: a summary is free to drop the line of code
+        that settles a question, and this station is the one that would then ask it.
         """
         self.on_phase("Disambiguate")
         step = self._step(
             "ST-02", "Disambiguate",
             f"Enumerate the genuinely underspecified dimensions of the acceptance "
             f"criteria for '{feature}' -- the axes a human must resolve before design "
-            f"can start. Only questions that cannot be answered from the brief.\n\n"
-            f"{json.dumps(brief)[:4000]}",
+            f"can start.\n\n"
+            f"A question is NOT open if the brief, or the code, specs or records "
+            f"included below, already answer it. Do not ask it: put it under "
+            f"`assumed`, with the answer and `from` naming the file or record it came "
+            f"from, so the person sees it without being blocked by it.\n\n"
+            f"For each question that stays open, set `severity`: `blocking` if design "
+            f"cannot sensibly start without the answer, `advisory` if a reasonable "
+            f"default exists -- and then state that default in the question. Set "
+            f"`source`: `code` if reading the included code raised it (it contradicts "
+            f"the criteria, or can be read two ways), otherwise `spec`.\n\n"
+            f"Brief: {json.dumps(brief)[:4000]}"
+            + (f"\n\n{self.context}" if self.context else ""),
             DISAMBIGUATION_SCHEMA,
         )
         questions = list(step.data.get("questions") or [])
-        unresolved = [q for q in questions
-                      if not self.resolutions.get(q.get("id") or q.get("dimension", ""))]
+        unresolved = [q for q in questions if not is_advisory(q)
+                      and not self.resolutions.get(q.get("id") or q.get("dimension", ""))]
         return step, unresolved
 
     def design(self, feature: str, brief: dict) -> StepResult:
         self.on_phase("Design")
         answered = "\n".join(f"- {k}: {v}" for k, v in self.resolutions.items())
+        # Not contract: read from the code by a station, never confirmed by anyone.
+        # Design builds on them and says so if it finds one wrong.
+        assumed = "\n".join(f"- {a.get('question', '')} -> {a.get('answer', '')} "
+                            f"(from {a.get('from', '?')})"
+                            for a in self._assumed)
         return self._step(
             "ST-03", "Design",
             f"You are the Architect for '{feature}'. Turn the brief and the resolved "
             f"ambiguities into a minimal design: the approach, the files that change, "
             f"and how each acceptance criterion is satisfied AND tested.\n\n"
             f"Brief: {json.dumps(brief)[:4000]}\n"
-            f"Resolved by a human (treat as contract):\n{answered or '(none)'}",
+            f"Resolved by a human (treat as contract):\n{answered or '(none)'}"
+            + (f"\nAssumed from what the artifact names (build on these; flag any "
+               f"that turn out wrong in risks):\n{assumed}" if assumed else ""),
             DESIGN_SCHEMA,
         )
 
@@ -817,6 +933,7 @@ class Orchestrator:
         report = RunReport(feature=feature, risk=dict(self.risk),
                            started_at=_now())
         self._usage = []
+        self._assumed = []
         try:
             self._run(report, feature, block_on_unresolved)
         finally:
@@ -848,6 +965,9 @@ class Orchestrator:
 
         gate, unresolved = self.disambiguate(feature, brief.data)
         report.steps.append(gate)
+        report.advisory = [q for q in gate.data.get("questions") or [] if is_advisory(q)]
+        report.assumed = list(gate.data.get("assumed") or [])
+        self._assumed = report.assumed
         if unresolved:
             # Recorded either way; only a blocking gate stops here.
             report.disambiguation = unresolved
