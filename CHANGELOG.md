@@ -49,6 +49,14 @@ A pack never ships a code outside its block, so two packs can never collide.
   text) when they are non-empty. Runs from projects without `delivery.context` keep
   their previous shape. The gate file gains read-only `advisory` and `assumed` lists.
 
+### Fixed
+
+- **`keelspec serve` says "nothing to serve" before asking for the runtime extra.**
+  Without `keelspec[runtime]`, a project with nothing deployed was told to install
+  the extra, and only after installing it learned there was nothing to serve. The
+  answer no install fixes now comes first. `test_cli_serve` also passes without the
+  extra installed, where it used to fail on every contributor's machine but CI's.
+
 ### Added (site)
 
 - **The playground's factory tab, `keelspec.com/playground.html#factory`.** Visitors
