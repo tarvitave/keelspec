@@ -465,17 +465,11 @@ def _serve(args, config, registry) -> int:
         def executor_factory():
             return FixtureExecutor.from_scenario(bundle, args.fixtures)
     else:
-        try:
-            import mcp  # noqa: F401
-
-            from .runtime.mcp_client import MCPExecutor
-        except ImportError:
-            print("serving against tool servers needs the runtime extra:\n\n"
-                  "    pip install 'keelspec[runtime]'\n\nor serve offline with "
-                  "--fixtures SCN-id", file=sys.stderr)
-            return 2
-
+        # Imported when a run needs it, and checked below once it is known there
+        # is something to serve: "nothing is deployed" is the answer no install
+        # fixes, so it is the one to give first.
         def executor_factory():
+            from .runtime.mcp_client import MCPExecutor
             return MCPExecutor(args.root)
     try:
         app = App(root=pathlib.Path(args.root), bundle=bundle, provenance=provenance,
@@ -490,6 +484,16 @@ def _serve(args, config, registry) -> int:
             print("no agent has status: deployed, so there is nothing to serve "
                   "(--any-status serves them anyway, for a demo)", file=sys.stderr)
             return 1
+        if not args.fixtures:
+            try:
+                import mcp  # noqa: F401
+
+                from .runtime import mcp_client  # noqa: F401
+            except ImportError:
+                print("serving against tool servers needs the runtime extra:\n\n"
+                      "    pip install 'keelspec[runtime]'\n\nor serve offline with "
+                      "--fixtures SCN-id", file=sys.stderr)
+                return 2
         if args.mcp:
             build_mcp_server(app).run()
             return 0

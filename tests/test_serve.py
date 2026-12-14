@@ -287,7 +287,30 @@ def test_cli_serve(project, monkeypatch, capsys):
     assert "approvals over HTTP are off" in err
     monkeypatch.setattr(serve_mod, "build_mcp_server",
                         lambda app: type("S", (), {"run": lambda self: None})())
-    assert main(["-C", root, "serve", "--any-status", "--mcp"]) == 0
+    # Without fixtures, tools run through MCP, which is the runtime extra. CI
+    # installs it; a contributor without it gets the install hint, not a pass.
+    import importlib.util
+    has_runtime = importlib.util.find_spec("mcp") is not None
+    assert main(["-C", root, "serve", "--any-status", "--mcp"]) == (0 if has_runtime else 2)
+    if not has_runtime:
+        assert "keelspec[runtime]" in capsys.readouterr().err
+
+
+def test_nothing_to_serve_is_said_before_the_runtime_extra(project, monkeypatch, capsys):
+    """No install fixes "nothing is deployed", so it is the answer given first --
+    even where the runtime extra is missing."""
+    import builtins
+    real_import = builtins.__import__
+
+    def no_mcp(name, *args, **kwargs):
+        if name == "mcp" or name.startswith("mcp."):
+            raise ImportError("no mcp here")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_mcp)
+    assert main(["-C", str(project), "serve"]) == 1
+    err = capsys.readouterr().err
+    assert "nothing to serve" in err and "runtime extra" not in err
 
 
 def test_cli_serve_refuses_a_failing_bundle(project, capsys):
