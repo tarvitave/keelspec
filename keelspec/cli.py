@@ -796,6 +796,15 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
     except Exception:
         bundle = {}
     brief = _brief(config, bundle, feature) if bundle else ""
+    # What the feature already names -- its code, specs, governing records -- read
+    # only where product.config.yaml says to look (delivery.context).
+    from .context import gather
+    gathered = gather(config, bundle, risk.find(bundle, feature) if bundle else None,
+                      args.root)
+    if gathered.read_anything:
+        log(f"── context: {len(gathered.files)} file(s), {len(gathered.records)} "
+            f"record(s) read" + (f", {len(gathered.omitted)} named but not read"
+                                 if gathered.omitted else ""))
 
     # The tier decides lenses, approvers and repair bounds; a flag given on this
     # command line still wins, and the report records the tier either way.
@@ -842,7 +851,7 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
 
     try:
         orchestrator = orchestration.Orchestrator(
-            runner, brief=brief, resolutions=resolutions,
+            runner, brief=brief, context=gathered.text, resolutions=resolutions,
             extra_lens=extra_lens, approvals=list(approvals.values()),
             on_phase=lambda phase: log(f"── {phase}"),
             **options, **agent_hooks,
@@ -856,6 +865,8 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
         if builder is not None:
             builder.finish(None)          # never leave a stray worktree behind
         raise
+    if gathered.read_anything or gathered.omitted:
+        report.context = gathered.manifest()
 
     # Who approves it. The change review and eligibility are code; the AI approver is
     # asked only when they all pass, and can only refuse.
@@ -906,10 +917,12 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
 
     if report.status == "blocked":
         path = orchestration.write_questions(
-            args.root, feature, report.questions,
-            required_roles=orchestrator.required_approvers)
+            args.root, feature,
+            [q for q in report.questions if not orchestration.is_advisory(q)],
+            required_roles=orchestrator.required_approvers,
+            advisory=report.advisory, assumed=report.assumed)
         if report.disambiguation:
-            log(f"\nHuman gate: {len(report.disambiguation)} open question(s).")
+            log(f"\nHuman gate: {report.gate_summary()}")
         if report.approvals_missing:
             log("Human gate: the spec needs accepting by "
                   + ", ".join(report.approvals_missing) + ".")

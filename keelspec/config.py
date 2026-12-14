@@ -113,6 +113,31 @@ class Checks(BaseModel):
     timeout: int = 900
 
 
+class Context(BaseModel):
+    """What the line reads besides the graph before it asks anybody anything.
+
+    The fields are the project's, named here, because the engine knows no field
+    names: ``files: [links.code, links.spec]`` and ``records: [governed_by]`` are one
+    project's vocabulary, not KeelSpec's. A dotted name reaches into a mapping
+    (``links.code`` is ``code`` under ``links``); a value may be a scalar or a list.
+
+    ``files`` hold paths, resolved against the repository root and then the product
+    directory, and never outside the repository. ``records`` hold ids of other
+    artifacts, matched by id or file name, whose full text is included -- for a
+    reference the config does not declare, which the brief would otherwise carry as
+    a bare number.
+
+    The budgets are characters, not tokens, and what does not fit is listed as
+    omitted rather than silently cut, so a reader can tell a short brief from a
+    truncated one.
+    """
+
+    files: list[str] = Field(default_factory=list)
+    records: list[str] = Field(default_factory=list)
+    budget: int = Field(default=24000, ge=0)
+    file_budget: int = Field(default=8000, ge=0)
+
+
 class Delivery(BaseModel):
     """How the agent-built line treats a feature, decided from the feature itself.
 
@@ -136,6 +161,10 @@ class Delivery(BaseModel):
     # this many are waiting for review or running.
     review_capacity: int | None = None
     checks: Checks | None = None
+    # What Understand and Disambiguate read besides the graph. Absent, they read
+    # only the graph, and a feature that is already built is questioned as if it
+    # were not.
+    context: Context | None = None
 
     @field_validator("risk_factors", mode="before")
     @classmethod

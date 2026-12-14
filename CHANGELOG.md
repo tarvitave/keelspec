@@ -24,6 +24,31 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added
+
+- **The line reads what a feature already names before it asks.** A new
+  `delivery.context` in `product.config.yaml` names the fields that hold paths
+  (`files: [links.code, links.spec]`) and the fields that hold ids of artifacts to
+  include in full (`records: [governed_by]`), within a character budget. Understand
+  and Disambiguate both read them. Disambiguate gets them directly, not only through
+  Understand's summary. Found on the first real line run in
+  agentic-payments-gateway: a light-tier feature with code and passing tests was
+  stopped by twenty questions, most of which its own files answered, and one asked
+  what decision 16 says.
+- **Disambiguate records what it did not need to ask.** A question the context
+  answers goes under `assumed`, with the answer and where it came from. Assumptions
+  are recorded on the run and in the gate file, handed to Design, and never block.
+- **Questions have a severity and a source.** `advisory` questions name a default
+  and do not block; a question with no severity blocks, as before. The gate now
+  says how many open questions came from the spec alone and how many from the code,
+  and says when no context was read.
+
+### Changed
+
+- The run record gains `advisory`, `assumed` and `context` (paths and sizes, never
+  text) when they are non-empty. Runs from projects without `delivery.context` keep
+  their previous shape. The gate file gains read-only `advisory` and `assumed` lists.
+
 ### Fixed
 
 - **`keelspec serve` says "nothing to serve" before asking for the runtime extra.**
