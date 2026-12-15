@@ -1,19 +1,17 @@
 # Releasing KeelSpec
 
-**Today a release is uploaded by hand.** `.github/workflows/publish.yml` is meant to
-upload to PyPI through **Trusted Publishing (OIDC)** when a GitHub Release is
-published, with no stored token. Since 1.0.0 it fails with `invalid-publisher`,
-because GitHub now gives this repository OIDC tokens in its "immutable subject"
-format (`repo:tarvitave@40346336/keelspec@1343050395:...`). PyPI doesn't match
-that format, and the setting can't be switched off at the repository or the org.
-New, renamed and transferred repositories all get the same format, so moving the
-repository wouldn't help.
+**Releases publish from CI again.** `.github/workflows/publish.yml` uploads to PyPI
+through **Trusted Publishing (OIDC)** when a GitHub Release is published, with no
+stored token. From 1.0.0 to 1.1.1 it failed with `invalid-publisher`, because GitHub
+gave this repository OIDC tokens in its "immutable subject" format
+(`repo:tarvitave@40346336/keelspec@1343050395:...`), which PyPI didn't match. Those
+releases were built with `scripts/release_local.py` and uploaded by hand. On
+2026-12-14, 1.2.0 published from CI with no change on our side, so GitHub or PyPI
+changed.
 
-So `scripts/release_local.py` builds and checks the release locally, and a person
-uploads it with a short-lived token (see *Cutting a release*). `publish.yml` is
-unchanged and still runs on every release. When it starts succeeding again, because
-GitHub or PyPI changed, releases are automatic again with no code change. Until
-then, a red publish run on a release is expected.
+One success is not a guarantee. If *Publish to PyPI* fails with
+`invalid-publisher` again, the by-hand path in *Cutting a release* (steps 3 to 5)
+still works, and `publish.yml` needs no change either way.
 
 ## One-time PyPI setup
 
@@ -54,16 +52,29 @@ pending publishers.
    `action.yml`, `copier.yml`, the README and `site/public/index.{html,md}`
    (`grep -rn "X.Y.Z"` for the old version finds them). Move `[Unreleased]` in
    `CHANGELOG.md` to a dated `[X.Y.Z]` section while the reasons are still to hand.
-2. Commit, tag and push, then publish a GitHub Release from the tag:
+2. Commit on a branch, tag that commit, and bring it onto `main` through a pull
+   request. `main` refuses direct pushes, and its rules require a pull request whose
+   tests pass on 3.10 to 3.13. **Merge it with a merge commit, not a squash or
+   rebase**, which would give the tagged commit a new id that is not on `main`.
    ```bash
+   git switch -c release/vX.Y.Z
    git commit -am "release: vX.Y.Z"
    git tag -a vX.Y.Z -m "KeelSpec X.Y.Z"
-   git push --follow-tags
+   git push -u origin release/vX.Y.Z vX.Y.Z
+   gh pr create --base main --title "release: vX.Y.Z" --body "..."
+   # once the checks pass:
+   gh pr merge --merge --delete-branch
+   git merge-base --is-ancestor vX.Y.Z origin/main && echo "tag is on main"
+   ```
+   Then publish a GitHub Release from the tag. You can do this before the pull
+   request merges; the tag is what ships:
+   ```bash
    gh release create vX.Y.Z --verify-tag --notes-file <the changelog section>
    ```
-   The release fires `publish.yml`. Until the OIDC issue above clears, expect it to
-   fail at *Publish to PyPI* with `invalid-publisher`. Its build, version check and
-   secret scan steps should still pass. If it **succeeds**, skip steps 3 to 5.
+   The release fires `publish.yml`, which builds, checks the version, scans for
+   secrets and uploads. If it **succeeds**, skip steps 3 and 4 and go to step 5. If
+   it fails at *Publish to PyPI* with `invalid-publisher`, the OIDC issue above is
+   back: continue with step 3.
 3. Build and check the release locally (needs
    `pip install --user build hatchling twine`):
    ```bash
@@ -80,7 +91,8 @@ pending publishers.
    - run the printed `python -m twine upload --username __token__ "<dist>/*"` and
      paste the token at the password prompt
    - delete the token
-5. Verify that PyPI holds exactly what was built and checked:
+5. Verify that PyPI holds exactly what was built and checked. When CI uploaded, build
+   locally first (step 3) so there is something to compare against:
    ```bash
    python scripts/release_local.py verify X.Y.Z --dist "<dist>" --install
    ```
@@ -88,6 +100,15 @@ pending publishers.
    into a fresh virtualenv outside the repository. The propagation note below
    applies: PyPI's JSON API can lag an upload by a minute, and pip's index can lag
    by several.
+
+   **When CI uploaded, expect the wheel's hash to differ** while the sdist matches.
+   CI builds on Linux from a checkout; the local build runs on your machine from
+   `git archive`, so the zip's file metadata differs even though every file in it is
+   identical (checked for 1.2.0: same files, same bytes, same hatchling). Compare the
+   contents rather than accepting the mismatch on faith: download the PyPI wheel with
+   `pip download --no-deps --only-binary :all: keelspec==X.Y.Z` and compare each
+   member with the local one. Then run the `--install` check by hand, in a fresh
+   virtualenv outside the repository.
 
 ### Verifying, and why it looks broken for a few minutes
 
@@ -112,8 +133,9 @@ Two things that make a verification look like a failure when it is not:
   your editable install.
 
 A genuinely failed CI publish shows up as a red run in
-`gh run list --workflow=publish.yml`, not as a slow index. (While the OIDC issue
-lasts, every run is red; `release_local.py verify` is the check that counts.)
+`gh run list --workflow=publish.yml`, not as a slow index. (From 1.0.0 to 1.1.1
+every run was red because of the OIDC issue, and `release_local.py verify` was the
+check that counted.)
 
 **Fallback if the release event doesn't fire the workflow** (GitHub occasionally
 doesn't trigger on `release`, e.g. after a delete/recreate): run it manually from
