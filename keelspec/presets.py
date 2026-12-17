@@ -68,6 +68,8 @@ AGENTS: list[dict[str, Any]] = [
         "id_prefix": "SCN-",
         "required": ["id", "title", "agent", "input", "fixtures", "expect"],
         "fields": ["title", "agent", "input", "fixtures", "expect", "tags"],
+        # Read by `keelspec eval` only; optional so existing bundles do not change.
+        "optional_fields": ["judge", "eval"],
         "references": [{"field": "agent", "to": "agents"}],
     },
 ]

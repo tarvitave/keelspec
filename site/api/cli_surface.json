@@ -17,6 +17,16 @@
       "flags": [],
       "help": "regenerate the committed JSON bundle(s)"
     },
+    "eval": {
+      "flags": [
+        "--baseline",
+        "--max-cost-usd",
+        "--out",
+        "--runs",
+        "--runtime-config"
+      ],
+      "help": "run scenarios against the real model, several times, and report how often they pass"
+    },
     "evidence": {
       "flags": [
         "--output",

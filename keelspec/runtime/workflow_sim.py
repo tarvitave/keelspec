@@ -14,12 +14,18 @@ The walk follows the workflow's own routes, one step at a time:
 The result is the path taken (``classify:repair``, ``approve-repair:approved`` ...),
 checked against ``expect.path``. This is a simulator, not the workflow runner: it
 keeps no state on disk and never waits for a person.
+
+``keelspec eval`` walks the same way with a ``live`` model: agent steps and decision
+steps then go to the real router, while tools still answer from fixtures and human
+steps still take the scripted approvals.
 """
 from __future__ import annotations
 
 import collections
+import dataclasses
 import json
 import tempfile
+from collections.abc import Callable
 from typing import Any
 
 from .. import workflows as W
@@ -69,7 +75,41 @@ def _input_text(scn_input: Any) -> str:
     return json.dumps(scn_input, sort_keys=True)
 
 
-def walk(bundle: dict, provenance: dict, wf: dict, scn: dict) -> dict:
+@dataclasses.dataclass
+class Live:
+    """A real model for ``keelspec eval``. ``executor`` answers tools (from fixtures);
+    ``on_record`` receives each agent run's record, ``on_reply`` each decision reply,
+    so the caller can count tokens and cost."""
+    router: Any
+    executor: Any
+    prices: dict
+    telemetry: Any
+    on_record: Callable[[Any], None]
+    on_reply: Callable[[Any], None]
+
+
+def _decide_live(bundle: dict, wf: dict, step: dict, sid: str, state: dict, live: Live) -> dict:
+    from .router_client import RouterError, RouterRefusal, new_traceparent
+    from .workflow import decision_messages, parse_decision
+    agent = next((a for a in bundle.get("agents", []) if a["id"] == step.get("agent")), {})
+    outputs = [str(o) for o in step.get("outputs") or []]
+    try:
+        reply = live.router.chat(decision_messages(bundle, agent, step, state), [],
+                                 concept=agent.get("concept") or "general.assist",
+                                 session=f"eval-{sid}", critical=wf.get("criticality") == "high",
+                                 traceparent=new_traceparent())
+    except RouterRefusal as exc:
+        raise Stop(f"stopped:{sid}:refused:{exc.kind}") from exc
+    except RouterError as exc:
+        raise Stop(f"stopped:{sid}:router_error") from exc
+    live.on_reply(reply)
+    try:
+        return parse_decision(reply.message.get("content"), step.get("choices") or {}, outputs)
+    except Stop as exc:
+        raise Stop(f"stopped:{sid}:invalid_choice") from exc
+
+
+def walk(bundle: dict, provenance: dict, wf: dict, scn: dict, live: Live | None = None) -> dict:
     """Walk ``wf`` with ``scn``'s fixtures and scripts. Returns the path, the tool
     operations that ran, the outcome and the last agent answer."""
     tools = {t["id"]: t for t in bundle.get("tools", [])}
@@ -102,12 +142,19 @@ def walk(bundle: dict, provenance: dict, wf: dict, scn: dict) -> dict:
             if kind == "agent":
                 text = resolve(step["input"], state) if step.get("input") else _input_text(scn_input)
                 with tempfile.TemporaryDirectory(prefix="keelspec-wfsim-") as tmp:
-                    from .simulate import ScriptedModel
-                    result = run_agent(bundle, provenance, step["agent"], str(text), root=tmp,
-                                       router=ScriptedModel(bundle, step["agent"]),
-                                       executor=FixtureExecutor(fixtures),
-                                       settings=RuntimeSettings(), prices={},
-                                       telemetry=Telemetry(simulated=True))
+                    if live is None:
+                        from .simulate import ScriptedModel
+                        result = run_agent(bundle, provenance, step["agent"], str(text),
+                                           root=tmp, router=ScriptedModel(bundle, step["agent"]),
+                                           executor=FixtureExecutor(fixtures),
+                                           settings=RuntimeSettings(), prices={},
+                                           telemetry=Telemetry(simulated=True))
+                    else:
+                        result = run_agent(bundle, provenance, step["agent"], str(text),
+                                           root=tmp, router=live.router, executor=live.executor,
+                                           settings=RuntimeSettings(), prices=live.prices,
+                                           telemetry=live.telemetry)
+                        live.on_record(result.record)
                 executed += [f"{s.tool_id}.{s.operation}" for s in result.record.steps
                              if s.kind == "tool"]
                 answer = result.final_answer
@@ -119,8 +166,8 @@ def walk(bundle: dict, provenance: dict, wf: dict, scn: dict) -> dict:
                 args = resolve(step.get("args") or {}, state)
                 key = f"{step['tool']}.{step['operation']}"
                 try:
-                    data = FixtureExecutor(fixtures).call(tools[step["tool"]],
-                                                          step["operation"], args)
+                    data = (live.executor if live else FixtureExecutor(fixtures)).call(
+                        tools[step["tool"]], step["operation"], args)
                 except ToolError as exc:
                     path.append(current)
                     raise Stop(f"stopped:{current}:tool_error") from exc
@@ -136,6 +183,14 @@ def walk(bundle: dict, provenance: dict, wf: dict, scn: dict) -> dict:
                 branch = "then" if holds else "else"
                 state[current] = {"result": holds}
                 nxt = step[branch]
+            elif kind == "decision" and live is not None:
+                try:
+                    made = _decide_live(bundle, wf, step, current, state, live)
+                except Stop:
+                    path.append(current)
+                    raise
+                state[current] = made
+                branch, nxt = str(made["choice"]), (step.get("choices") or {})[made["choice"]]
             elif kind == "decision":
                 made = decisions.get(current)
                 if made is None:

@@ -295,7 +295,7 @@ class ProductIndex:
         t = self.config.type_by_name(type_name)
         if not t:
             return []
-        return sorted({"id", *t.fields, *t.required})
+        return sorted({"id", *t.fields, *t.optional_fields, *t.required})
 
     def references_to(self, artifact_id: str, type_name: str = "") -> list[Edge]:
         """Reverse edges: everything pointing at this artifact.

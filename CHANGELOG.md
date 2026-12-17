@@ -24,6 +24,22 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added
+
+- **`keelspec eval [AGENT-x | WF-x | SCN-x] --runs N`** runs scenarios against the
+  model in `keelspec.runtime.yaml` and reports how many runs passed (FEAT-live-evals).
+  Tools answer only from fixtures, so an eval cannot cause a side effect; a call with
+  no fixture is reported as a fixture gap. Each run is checked by the same code as
+  `simulate`. A `must_not_call` breach in any run fails the scenario; otherwise it
+  passes when the share of passing runs reaches `eval.min_pass_rate` (default 1.0).
+  Refusals are never retried and make a run inconclusive. A `judge` rubric is scored by
+  `eval.judge_model` and never gates. `--max-cost-usd` stops the eval and is refused
+  without prices; `--baseline` lists scenarios whose pass rate fell. The result file
+  holds no content and does not satisfy PAC-076.
+- **`optional_fields` on an artifact type**: captured into the bundle only when an
+  artifact has them, so adding one leaves existing bundles unchanged. Scenarios use it
+  for `judge` and `eval`.
+
 ### Added (site)
 
 - **Mastra and Mastra Factory on the compare page**, with sources, and two more entries

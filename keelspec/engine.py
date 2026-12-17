@@ -49,6 +49,9 @@ def _load_type(t: ArtifactType, product_dir: pathlib.Path) -> list[dict]:
         }
         for f in t.fields:
             rec[f] = meta.get(f)
+        for f in t.optional_fields:
+            if f in meta and f not in rec:
+                rec[f] = meta[f]
         records.append(rec)
     return records
 
