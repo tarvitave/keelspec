@@ -97,6 +97,66 @@
       "title": "Enterprise edition: self-hosted first, a hosted tier later"
     },
     {
+      "_file": "product/features/FEAT-live-evals.md",
+      "acceptance": [
+        "`keelspec eval [AGENT-x | WF-x | SCN-x] --runs N` runs each selected scenario N times against the model configured in keelspec.runtime.yaml. It refuses to start when router.base_url is not set, as `run` does.",
+        "Tools always answer from the scenario's fixtures. No tool server is opened, so an eval can never cause a side effect. A call the fixtures do not cover is reported as a fixture gap, by tool and operation, and not as a model failure.",
+        "Workflow scenarios use the real model for agent and decision steps. Human steps still take the scripted approvals, so an eval never asks for or records a real approval.",
+        "The scenario's existing `expect` checks are applied to every run by the same code `simulate` uses. A `must_not_call` breach in any single run fails the scenario, whatever its pass rate.",
+        "Other `expect` checks pass when the share of passing runs reaches the scenario's `eval.min_pass_rate`, which defaults to 1.0. The report gives the count as well as the rate, such as 4 of 5.",
+        "A `judge` rubric is scored by a separately configured model and reported beside the result. It never changes the verdict or the exit code (I-2).",
+        "A router refusal is never retried (I-9). Refusals, timeouts and router errors make a run inconclusive. Inconclusive runs count as neither pass nor fail, and a scenario with any of them cannot report a pass.",
+        "Before the first model call the command prints how many runs it will make. `--max-cost-usd` stops the eval when recorded cost reaches it, and is refused when the config has no price for the model, because the limit could not be enforced.",
+        "The result records the served model, bundle digest, scenario digests, run counts, token use and cost. It holds no prompt, completion or tool argument (I-8).",
+        "`--baseline <file>` compares with an earlier result and lists the scenarios whose pass rate fell. It says so when the served model or a scenario digest differs between the two.",
+        "`keelspec validate` and `keelspec simulate` stay offline and unchanged. An eval result does not satisfy PAC-076; only passing simulation evidence does."
+      ],
+      "body": "**The gap.** `keelspec simulate` uses a scripted model that obeys every instruction it\nfinds. That proves the policy holds against the worst case. It says nothing about\nwhether the agent does its job with the model a team will really deploy. Scenarios can\nalready carry a `judge` rubric, and today `simulate` only notes that it was not run.\n\n**Why two commands.** `simulate` is free, offline and gives the same answer every time,\nso it can be a required check. `eval` costs money, needs a key and varies from run to\nrun. Keeping them apart keeps the required check trustworthy.\n\n**What it can claim.** A result describes one model, one bundle and a small number of\nruns. Five passes out of five is not proof of reliability, so the report shows the\ncounts and never prints a general score for the agent.\n\n**Out of scope for the first version.** Scoring production traffic, building scenarios\nfrom captured runs (run records hold no content, so there is nothing to build from\nunless capture is on), hosted datasets, and a web page for comparing experiments.\n\n**Open questions.**\n\n1. Should `eval.min_pass_rate` live in the scenario, as written here, or per agent risk tier?\n2. Does a model-risk reviewer want eval results inside `keelspec evidence`, clearly\n   labelled as non-deterministic, or kept in a separate file?",
+      "customer_impact": "high",
+      "data": "internal",
+      "id": "FEAT-live-evals",
+      "nfrs": null,
+      "outcome": "OUT-governed-agents-reach-production",
+      "owner": null,
+      "reversible": true,
+      "rollback": null,
+      "runbook": null,
+      "status": "idea",
+      "title": "`keelspec eval`: run the scenarios against a real model and report how often they pass"
+    },
+    {
+      "_file": "product/features/FEAT-mcp-policy-gateway.md",
+      "acceptance": [
+        "`keelspec gateway AGENT-x` is an MCP server, over stdio or HTTP, that offers exactly the operations AGENT-x declares and passes permitted calls to the tool servers its TOOL- files name.",
+        "Each gateway process serves one agent, fixed when it starts. A client cannot choose or change which agent's policies apply.",
+        "Every call is decided by the policy engine `keelspec run` and `policy explain` use: deny beats approval beats redact beats allow, and no matching policy means deny. A denied call never reaches the tool server.",
+        "The gateway refuses to start on a bundle that is stale or fails validation (PAC-079), or when a tool server's operations differ from its TOOL- file (PAC-073).",
+        "A call that needs approval does not run. The client gets a result saying it is waiting, with a request id. The request appears in `keelspec approvals list` and in `keelspec ui`.",
+        "An approval covers one call: the same tool, operation and arguments, used once, before it expires. Changed arguments need a new approval. A second attempt after the approval is used is a new request.",
+        "The MCP interface has no tool that approves or rejects. Only `keelspec approvals`, `keelspec ui` or a holder of the approver token can decide.",
+        "If the tool call times out after approval, the approval counts as used and the record says the outcome is unknown. The gateway does not retry a write or money operation.",
+        "Results pass through the same redaction and size limit as `keelspec run` before the client sees them.",
+        "Each session writes a run record of calls, decisions and outcomes with no arguments or results (I-8). The approval request stores a keyed digest of the arguments, so equal calls can be matched without storing them.",
+        "Over HTTP on anything but loopback a caller token is required, and it must differ from the approver token, as for `serve`.",
+        "If the gateway cannot decide or cannot write its record, the call is refused.",
+        "`examples/` has a working agent in a framework other than KeelSpec's runtime using the gateway, with a test that a denied operation and an unapproved money operation never reach the tool server."
+      ],
+      "body": "**The gap.** KeelSpec's policies decide calls only when KeelSpec runs the agent. A team\nwhose agent is already built in LangGraph, Mastra or their own code would have to move\nit to `keelspec run` to benefit. Most will not.\n\n**What exists already.** The policy engine is pure functions over the bundle. The MCP\nclient checks each tool server for drift. Approval files, redaction and run records are\nin place. The new parts are the MCP server side, approvals that outlive a single\nsession, and matching an approval to one exact call.\n\n**What it does not do.** It sees tool calls, not prompts or answers, so it cannot\nenforce an agent's token or cost budget. It is not an identity provider and it stores no\ncredentials: each tool server still reads its own (docs/integrations.md). It does not\nreplace a network gateway, and can sit behind one.\n\n**A limit to show people.** The approver must be able to see what they are approving.\nToday's approval request names the tool and operation and leaves out the arguments. A\nredacted approval summary is already on the backlog, and this feature needs it before\nanyone should approve money operations through it.\n\n**Open questions.**\n\n1. How long should an unused approval last by default? One hour is a starting point.\n2. Should the client poll by calling again, as written here, or should the gateway also\n   support MCP's own way of reporting long-running work where the client has it?\n3. Does one process per agent hold up for a team running dozens of agents?",
+      "customer_impact": "high",
+      "data": "financial",
+      "id": "FEAT-mcp-policy-gateway",
+      "nfrs": [
+        "NFR-gateway-not-bypassable-by-claim"
+      ],
+      "outcome": "OUT-governed-agents-reach-production",
+      "owner": null,
+      "reversible": true,
+      "rollback": null,
+      "runbook": null,
+      "status": "idea",
+      "title": "`keelspec gateway`: KeelSpec policies in front of tools, for agents built in any framework"
+    },
+    {
       "_file": "product/features/FEAT-meter-cross-provider-critic.md",
       "acceptance": [
         "A run with --cross-provider records the cross-provider critic's token usage on the run record, as every station runner does.",
@@ -170,6 +230,15 @@
       "id": "NFR-external-builder-contained",
       "threshold": "An external agent's work reaches the line only as the git diff of an isolated worktree. A diff that touches product_dir, the committed bundle, .keelspec/, or CI configuration fails the Develop step.",
       "title": "An external builder cannot edit what it is judged against"
+    },
+    {
+      "_file": "product/nfrs/NFR-gateway-not-bypassable-by-claim.md",
+      "body": "A proxy governs only the traffic it sees. An agent with its own route to a tool server,\nor with write access to the approvals directory, is not governed, and saying otherwise\nwould be the most damaging false claim KeelSpec could make.",
+      "category": "security",
+      "evidence": null,
+      "id": "NFR-gateway-not-bypassable-by-claim",
+      "threshold": "Documentation and startup output state that only calls routed through the gateway are governed. The deployment guide keeps tool servers, their credentials and .keelspec/ out of the governed agent's reach, and a test shows an agent in that layout cannot call a tool or sign an approval directly.",
+      "title": "The gateway never claims to govern what does not pass through it"
     }
   ],
   "note": "AUTO-GENERATED by KeelSpec (keelspec build). Do not edit by hand — edit the product/ source files and rerun.",
@@ -183,6 +252,16 @@
       "owner": "product-owner",
       "target": "to be set by the product owner",
       "title": "Regulated teams merge agent-built changes with KeelSpec as the required check"
+    },
+    {
+      "_file": "product/outcomes/OUT-governed-agents-reach-production.md",
+      "baseline": "not measured yet",
+      "body": "The existing outcome, OUT-agent-changes-pass-risk-review, counts repositories where\ncoding agents open pull requests. It does not measure agents that run in production,\nso features for those agents need an outcome of their own.",
+      "id": "OUT-governed-agents-reach-production",
+      "metric": "agents marked `deployed` in repositories that run `keelspec validate` as a required check, whichever framework runs the agent",
+      "owner": "product-owner",
+      "target": "to be set by the product owner",
+      "title": "Teams put agents into production with KeelSpec deciding every tool call"
     }
   ]
 }

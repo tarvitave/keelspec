@@ -24,6 +24,11 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added (site)
+
+- **Mastra and Mastra Factory on the compare page**, with sources, and two more entries
+  under "Where others are stronger".
+
 ## [1.2.0] — 2026-12-14
 
 ### Added

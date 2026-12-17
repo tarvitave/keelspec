@@ -167,6 +167,12 @@ export is on the roadmap, not built yet.</p>
 human-in-the-loop approvals ({src("https://www.langchain.com/langgraph")}).</li>
 <li><strong>CrewAI</strong> (MIT): multi-agent framework with deterministic Flows
 ({src("https://github.com/crewAIInc/crewAI")}).</li>
+<li><strong>Mastra</strong>: a TypeScript framework for agents and workflows, with
+memory, tool approvals, tracing, and evals that can run in CI
+({src("https://mastra.ai/docs")}). It is Apache-2.0 apart from its <code>ee/</code>
+directories, which have an enterprise licence
+({src("https://github.com/mastra-ai/mastra/blob/main/LICENSE.md", "licence")}). Added and
+checked on 16 December 2026. Mastra Factory is covered under software factories below.</li>
 <li><strong>Temporal</strong> (MIT): durable execution, self-hosted or in Temporal Cloud
 ({src("https://temporal.io")}).</li>
 <li><strong>n8n</strong>: workflow automation under its Sustainable Use License, self-hosted
@@ -177,17 +183,31 @@ workflows in code. KeelSpec's workflows are declared as data so that every path 
 checked before anything runs; a durable engine such as Temporal is a natural place to
 execute them at scale.</p>
 
-<h2>Spec-driven development</h2>
+<h2>Spec-driven development and software factories</h2>
 <ul>
 <li><strong>GitHub Spec Kit</strong> (MIT), <strong>Kiro</strong> from AWS and
 <strong>Tessl</strong> help coding agents build software from specifications kept as
 files ({src("https://github.com/github/spec-kit", "Spec Kit")},
 {src("https://kiro.dev/docs/specs/", "Kiro")}, {src("https://tessl.io", "Tessl")}).</li>
+<li><strong>Mastra Factory</strong> takes work from an issue to a reviewed pull request
+on a configurable board ({src("https://factory.mastra.ai/what-is-factory")}). On its
+standard board, plans wait for a person's approval
+({src("https://factory.mastra.ai/using/work-and-approvals")}), and new commits from
+someone with write access trigger another review. Boards are edited in its web interface
+or defined in code ({src("https://factory.mastra.ai/configure/boards-and-rules")}). It
+documents an audit log, app previews, Slack and Linear, and can run on Mastra's platform
+or be fully self-hosted. Added and checked on 16 December 2026.</li>
 </ul>
 <p><strong>How KeelSpec relates.</strong> KeelSpec shares the idea that specifications
 belong in the repository. It also covers the software lifecycle, but its governed-agent
 features specify agents that run in production, not only the software a coding agent
 writes.</p>
+<p>KeelSpec's <a href="/factory.html">factory line</a> covers similar ground to Mastra
+Factory from a different starting point. Mastra Factory gives a team a shared workspace
+where agents pick up and carry out work. KeelSpec is a command-line tool and a CI check:
+the features, risk tiers and approval rules are files in the repository, and
+<code>keelspec merge-check</code> fails if files change after the AI approver has signed
+off.</p>
 
 <h2>Where KeelSpec is different</h2>
 <ul>
@@ -213,6 +233,12 @@ specially. That comes from building it for payments teams first.</li>
 <li><strong>Running agents in production.</strong> Hosted, multi-channel agents at scale,
 with published security certifications, are what the agent platforms sell. KeelSpec
 runs one agent at a time and is not a hosted service.</li>
+<li><strong>Measuring how well a model does the job.</strong> Mastra, Wonderful and
+others document evals. KeelSpec's scenarios test the policy with a scripted model;
+running them against a real model is on the roadmap, not built yet.</li>
+<li><strong>A shared workspace for coding agents.</strong> Mastra Factory offers boards,
+cloud sandboxes, app previews and Slack. KeelSpec has a local web page for approvals and
+audit, and runs builders in git worktrees.</li>
 <li><strong>Finding agents nobody declared.</strong> ServiceNow, Agent 365, Credo AI,
 Holistic AI and Zenity discover AI across the estate. KeelSpec sees only what is in the
 repository.</li>
