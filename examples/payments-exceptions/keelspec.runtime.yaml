@@ -7,5 +7,7 @@ router:
   base_url: https://api.fiferouter.com/v1
   api_key_env: FIFEROUTER_API_KEY
   timeout_seconds: 60
+# eval:
+#   judge_model: some-model                 # scores `judge` rubrics in `keelspec eval`; never gates
 telemetry:
   capture_content: false                    # true writes prompts and tool data to content.jsonl

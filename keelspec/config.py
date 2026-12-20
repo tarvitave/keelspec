@@ -51,6 +51,10 @@ class ArtifactType(BaseModel):
     recommended: list[str] = Field(default_factory=list)
     # Fields captured into the bundle (beyond id/body). Unlisted fields are ignored.
     fields: list[str] = Field(default_factory=list)
+    # Fields captured only when an artifact has them. Adding one to a type leaves the
+    # bundle of every artifact without it byte-for-byte the same, so an upgrade that
+    # adds an optional field does not make committed bundles stale.
+    optional_fields: list[str] = Field(default_factory=list)
     # field -> allowed values (a closed set). A value outside it is PAC-030.
     enums: dict[str, list[str]] = Field(default_factory=dict)
     # Cross-reference edges that must resolve (PAC-020).

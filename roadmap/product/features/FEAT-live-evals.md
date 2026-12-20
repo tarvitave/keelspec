@@ -1,7 +1,7 @@
 ---
 id: FEAT-live-evals
 title: "`keelspec eval`: run the scenarios against a real model and report how often they pass"
-status: idea
+status: building
 outcome: OUT-governed-agents-reach-production
 customer_impact: high
 data: internal
@@ -36,8 +36,11 @@ counts and never prints a general score for the agent.
 from captured runs (run records hold no content, so there is nothing to build from
 unless capture is on), hosted datasets, and a web page for comparing experiments.
 
-**Open questions.**
+**Open questions.** The first version takes the simpler answer to each, and either
+can change without breaking a result file.
 
-1. Should `eval.min_pass_rate` live in the scenario, as written here, or per agent risk tier?
+1. Should `eval.min_pass_rate` live in the scenario, as written here, or per agent risk
+   tier? *Built: in the scenario.*
 2. Does a model-risk reviewer want eval results inside `keelspec evidence`, clearly
-   labelled as non-deterministic, or kept in a separate file?
+   labelled as non-deterministic, or kept in a separate file? *Built: a separate file,
+   `.keelspec/evals/eval-<time>.json`, which says it does not satisfy PAC-076.*

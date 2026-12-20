@@ -471,6 +471,12 @@ What holds, and is tested:
   that obeys instructions it finds in tool data, so a passing injection scenario
   shows the policy held, not that a model behaved. `--evidence` records the result,
   and an agent marked `deployed` without passing evidence is an error (PAC-076).
+- **`keelspec eval AGENT-x --runs 5`** runs the same scenarios against the real model,
+  with tools still answering from fixtures, and reports how many runs passed. A
+  forbidden call in any run fails the scenario; a scenario can lower the bar for the
+  rest with `eval: {min_pass_rate: 0.8}`. A `judge: {rubric: ...}` is scored by
+  `eval.judge_model` and only reported. It costs money and varies run to run, so it is
+  never the required check: `simulate` is.
 - **`keelspec orchestrate AGENT-x`** adds a Tools station that scaffolds missing MCP
   servers, and a `policy` lens that searches for arguments or injected text that
   would run a guarded or money operation with no person in the loop.

@@ -45,6 +45,20 @@ DECIDE = ("Decide this step. Reply with one JSON object and nothing else, of the
           '{"choice": <one of the choices>%s}. The choices are: %s.')
 
 
+def decision_messages(bundle: dict, agent: dict, step: dict, data: dict) -> list[dict]:
+    """What a ``decision`` step sends the model: the agent's instructions, the choices
+    and the step's input. ``keelspec eval`` sends exactly the same."""
+    outputs = [str(o) for o in step.get("outputs") or []]
+    extra = "".join(f', "{o}": ...' for o in outputs)
+    text = resolve(step["input"], data) if step.get("input") else \
+        json.dumps(data["input"], sort_keys=True)
+    return [
+        {"role": "system", "content": system_prompt(bundle, agent)},
+        {"role": "system", "content": DECIDE % (extra, ", ".join(map(str, step["choices"])))},
+        {"role": "user", "content": str(text)},
+    ]
+
+
 def wf_dir(root: str | pathlib.Path, run_id: str) -> pathlib.Path:
     return pathlib.Path(root) / ".keelspec" / "workflows" / run_id
 
@@ -288,15 +302,8 @@ class _Walk:
     def _decide(self, wf: dict, step: dict, data: dict, run_id: str, entry: dict) -> dict:
         agent = self.agents.get(step["agent"]) or {}
         outputs = [str(o) for o in step.get("outputs") or []]
-        extra = "".join(f', "{o}": ...' for o in outputs)
         choices = step["choices"]
-        text = resolve(step["input"], data) if step.get("input") else \
-            json.dumps(data["input"], sort_keys=True)
-        messages = [
-            {"role": "system", "content": system_prompt(self.bundle, agent)},
-            {"role": "system", "content": DECIDE % (extra, ", ".join(map(str, choices)))},
-            {"role": "user", "content": str(text)},
-        ]
+        messages = decision_messages(self.bundle, agent, step, data)
         try:
             reply = self.router.chat(messages, [], concept=agent.get("concept") or "general.assist",
                                      session=run_id, critical=wf.get("criticality") == "high",

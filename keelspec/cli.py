@@ -6,6 +6,7 @@
     keelspec evidence -o build/ev.json   # content-addressed audit record
     keelspec runs                        # what the agent-built line has been doing
     keelspec simulate                    # replay agent and workflow scenarios offline
+    keelspec eval AGENT-x --runs 5       # the same scenarios against the real model
     keelspec inventory                   # the agent inventory, derived from the spec
     keelspec tools check                 # MCP servers vs their TOOL- artifacts (PAC-073)
     keelspec lsp                         # language server, on stdio
@@ -181,6 +182,21 @@ def _build_parser() -> argparse.ArgumentParser:
     sim.add_argument("target", nargs="?", default=None,
                      help="an agent (AGENT-x), a workflow (WF-z) or one scenario (SCN-y); "
                           "default: every scenario")
+
+    evl = sub.add_parser("eval", help="run scenarios against the real model, several times, "
+                                      "and report how often they pass")
+    evl.add_argument("target", nargs="?", default=None,
+                     help="an agent (AGENT-x), a workflow (WF-z) or one scenario (SCN-y); "
+                          "default: every scenario")
+    evl.add_argument("--runs", type=int, default=5, help="runs per scenario (default: 5)")
+    evl.add_argument("--max-cost-usd", type=float, default=None, metavar="USD",
+                     help="stop when the recorded cost reaches this (needs prices for the model)")
+    evl.add_argument("--baseline", default=None, metavar="PATH",
+                     help="an earlier result: list the scenarios whose pass rate fell")
+    evl.add_argument("--out", default=None, metavar="PATH",
+                     help="where to write the result (default: .keelspec/evals/eval-<time>.json)")
+    evl.add_argument("--runtime-config", default="keelspec.runtime.yaml",
+                     help="router and eval settings (default: keelspec.runtime.yaml)")
 
     inv = sub.add_parser("inventory", help="the agent inventory: owners, risk tiers, money "
                                            "operations and their guards, scenarios")
@@ -583,6 +599,114 @@ def _tools(args, config) -> int:
         print(f"keelspec tools: {checked} server(s) checked, {len(report.diagnostics)} "
               f"PAC-073 finding(s), {len(unreachable)} unreachable", file=sys.stderr)
     return 1 if report.diagnostics or unreachable else 0
+
+
+def _eval(args, config, registry) -> int:
+    import dataclasses
+    from datetime import datetime, timezone
+
+    from .runtime import evals
+    from .runtime.bundle import BundleRefused, load_bundle
+    from .runtime.router_client import RouterClient, RuntimeSettings
+    from .runtime.simulate import select
+
+    if args.runs < 1:
+        print("--runs must be at least 1", file=sys.stderr)
+        return 2
+    root = pathlib.Path(args.root)
+    settings = RuntimeSettings.load(root / args.runtime_config)
+    if settings.router.problem():
+        print(settings.router.problem(), file=sys.stderr)
+        return 2
+    eval_settings = evals.EvalSettings.load(root / args.runtime_config)
+    if args.max_cost_usd is not None:
+        if args.max_cost_usd <= 0:
+            print("--max-cost-usd must be more than 0", file=sys.stderr)
+            return 2
+        named = [m for m in (settings.router.model, eval_settings.judge_model)
+                 if m and m != "auto"]
+        missing = [m for m in named if m not in config.prices]
+        if not config.prices or missing:
+            print("--max-cost-usd needs a price for every model it could be charged for, "
+                  "and product.config.yaml has " +
+                  (f"none for {', '.join(missing)}" if missing else "no prices") +
+                  ". Without one the limit could not be enforced.", file=sys.stderr)
+            return 2
+    try:
+        bundle, provenance = load_bundle(config, args.root, args.config, registry,
+                                         ignore=("PAC-076",))
+    except BundleRefused as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    try:
+        scenarios = select(bundle, args.target)
+        for scn in scenarios:
+            evals.min_pass_rate(scn)
+    except KeyError as exc:
+        print(str(exc).strip("'\""), file=sys.stderr)
+        return 2
+    except evals.EvalRefused as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    baseline = None
+    if args.baseline:
+        try:
+            baseline = json.loads((root / args.baseline).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"cannot read the baseline: {exc}", file=sys.stderr)
+            return 2
+    router = RouterClient(settings.router)
+    judge = None
+    if eval_settings.judge_model:
+        judge = RouterClient(dataclasses.replace(settings.router,
+                                                 model=eval_settings.judge_model))
+    elif any(evals.rubric(s) for s in scenarios):
+        print("note: judge rubrics are not scored: set eval.judge_model in "
+              f"{args.runtime_config}", file=sys.stderr)
+    print(evals.plan(scenarios, args.runs, judge is not None), file=sys.stderr)
+
+    def progress(res, out):
+        mark = {"pass": ".", "fail": "F", "inconclusive": "?"}[out.verdict]
+        print(f"  {res.scenario_id} run {len(res.runs)}/{res.planned}: {mark}", file=sys.stderr)
+
+    results, usage, stopped = evals.evaluate(
+        bundle, provenance, scenarios, args.runs, router=router, judge=judge,
+        prices=config.prices, max_cost_usd=args.max_cost_usd, progress=progress)
+    for r in results:
+        print(f"{r.verdict.upper():<12} {r.scenario_id}  ({r.target}): {r.count('pass')} of "
+              f"{r.planned} passed, needs {r.min_pass_rate:.0%}")
+        if r.breaches:
+            print(f"      must_not_call ran in {r.breaches} of {len(r.runs)} runs")
+        for failure in r.failures():
+            print(f"      {failure}")
+        for reason, n in r.reasons().items():
+            print(f"      inconclusive: {reason} (in {n} of {len(r.runs)} runs)")
+        if r.gaps():
+            print(f"      fixture gap: {', '.join(r.gaps())} (add fixtures; not a model failure)")
+        if r.judged:
+            mean = f"{sum(r.scores) / len(r.scores):.1f}/5 over {len(r.scores)} run(s)" \
+                if r.scores else "no scores returned"
+            print(f"      judge (reported only, never gates): {mean}")
+    record = evals.result_record(results, usage, stopped, root=root, provenance=provenance,
+                                 requested_model=settings.router.model,
+                                 judge_model=eval_settings.judge_model, runs=args.runs)
+    cost = "unknown (no price for " + ", ".join(sorted(usage.unpriced)) + ")" \
+        if usage.unpriced else f"${usage.cost_usd:.4f}"
+    print(f"keelspec eval: {sum(r.verdict == 'pass' for r in results)}/{len(results)} "
+          f"scenario(s) passed; served by {', '.join(sorted(usage.models)) or 'no model'}; "
+          f"{usage.input_tokens} in / {usage.output_tokens} out tokens; cost {cost}",
+          file=sys.stderr)
+    if stopped:
+        print(f"keelspec eval: {stopped}", file=sys.stderr)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out = root / (args.out or f".keelspec/evals/eval-{stamp}.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(f"wrote {out}", file=sys.stderr)
+    if baseline is not None:
+        for line in evals.compare(record, baseline):
+            print(line)
+    return 0 if record["result"] == "pass" else 1
 
 
 def _simulate(args, config, registry) -> int:
@@ -1113,6 +1237,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "simulate":
         return _with_telemetry(_simulate, args, config, registry)
+
+    if args.cmd == "eval":
+        return _with_telemetry(_eval, args, config, registry)
 
     if args.cmd == "inventory":
         from . import inventory
