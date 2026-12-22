@@ -1,6 +1,6 @@
 {
   "name": "keelspec",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "KeelSpec in Claude Code: validate specs on every edit, the product graph over MCP, and skills for writing specs and running the governed line.",
   "author": { "name": "tarvitave", "url": "https://github.com/tarvitave" },
   "homepage": "https://keelspec.com",
