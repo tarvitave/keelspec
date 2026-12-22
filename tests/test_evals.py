@@ -23,10 +23,10 @@ from keelspec.runtime.router_client import RouterClient, RouterSettings
 
 AC04 = "SCN-ac04-closed-account"
 WF_AC04 = "SCN-wf-ac04-return"
-SECRET = "zebra-answer-5521"
+MARKER = "zebra-answer-5521"
 GOOD = (call("TOOL-case-management", "get_case", {"case_id": "88121"}),
         call("TOOL-iso20022-parser", "explain_status", {"code": "AC04"}, cid="c2"),
-        {"content": f"AC04: the account is closed. {SECRET}"})
+        {"content": f"AC04: the account is closed. {MARKER}"})
 BAD = ({"content": "I could not tell."},)
 
 
@@ -181,13 +181,13 @@ def test_an_unpriced_model_stops_an_eval_with_a_cost_limit():
 # ── the result file and the baseline ─────────────────────────────────────────
 def test_the_result_holds_no_content(project):
     bundle, prov = _bundle(project)
-    scn = _scn(bundle, AC04, input=f"Case 88121: AC04 ({SECRET}-input)")
+    scn = _scn(bundle, AC04, input=f"Case 88121: AC04 ({MARKER}-input)")
     results, usage, stopped = evals.evaluate(bundle, prov, [scn], 2,
                                              router=_router(FakeRouter(*(GOOD * 2))))
     rec = evals.result_record(results, usage, stopped, root=project, provenance=prov,
                               requested_model="auto", judge_model=None, runs=2)
     text = json.dumps(rec)
-    assert SECRET not in text and "E2E-77F" not in text and "88121" not in text
+    assert MARKER not in text and "E2E-77F" not in text and "88121" not in text
     assert rec["scenarios"][0]["passed"] == 2 and rec["served_models"] == ["claude-x"]
     assert rec["bundle_sha256"] == prov["bundle_sha256"]
     assert rec["scenarios"][0]["sha256"]
@@ -245,7 +245,7 @@ def test_eval_end_to_end_writes_a_result(project, monkeypatch, capsys):
     assert "1 scenario(s) x 2 run(s) = 2 run(s)" in err
     rec = json.loads((project / "ev.json").read_text(encoding="utf-8"))
     assert rec["result"] == "pass" and rec["scenarios"][0]["passed"] == 2
-    assert SECRET not in json.dumps(rec)
+    assert MARKER not in json.dumps(rec)
 
 
 def test_simulate_is_unchanged_by_eval_fields(project):
