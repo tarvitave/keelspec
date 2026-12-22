@@ -1,7 +1,7 @@
 ---
 id: FEAT-live-evals
 title: "`keelspec eval`: run the scenarios against a real model and report how often they pass"
-status: building
+status: shipped
 outcome: OUT-governed-agents-reach-production
 customer_impact: high
 data: internal
