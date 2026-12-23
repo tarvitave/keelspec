@@ -80,7 +80,7 @@ FOOTER = """<footer class="footer">
       </div>
     </div>
     <div class="footer-base">
-      <span>&copy; <span id="year">2026</span> KeelSpec. This blog is compiled and validated by KeelSpec itself.</span>
+      <span>&copy; <span id="year">2026</span> KeelSpec. This blog is compiled and validated by KeelSpec itself. Built by <a href="https://tarvit.com/keelspec/">Colin Wynd</a>.</span>
       <span><code style="font-family:var(--mono)">pip install keelspec</code></span>
     </div>
   </div>
