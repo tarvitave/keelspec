@@ -41,7 +41,7 @@ GitHub App the source names. Anyone with write access can set a commit status or
 check run under any name, so the name alone proves nothing; the app is what makes
 it evidence. Commit statuses are never accepted, because they do not record which
 app wrote them. This needs a GitHub API client, which KeelSpec does not have today,
-so it is its own piece of work.
+so it is its own piece of work: FEAT-github-check-evidence.
 
 **Out of scope for the first version.** GitHub check runs (above), vendor APIs such as
 a SonarQube server's quality gate, running the tools for the team, and a dashboard of
