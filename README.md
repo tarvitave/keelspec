@@ -719,6 +719,10 @@ Publishing to PyPI is automated via GitHub Releases + Trusted Publishing — see
 [RELEASING.md](RELEASING.md). Changes per version are in
 [CHANGELOG.md](CHANGELOG.md).
 
+## Author
+
+Built by [Colin Wynd](https://tarvit.com/keelspec/).
+
 ## License
 
 Apache-2.0. Permissive: use it, embed it, ship it, no obligations back beyond the
