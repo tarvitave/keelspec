@@ -145,11 +145,27 @@ def build_record(config: Config, root: str | pathlib.Path = ".", registry=None,
         "findings": findings,
         "result": "pass" if report.ok else "fail",
     }
+    required = _required_evidence(root_path)
+    if required:
+        # Only when a run recorded some, so other projects' records keep their shape.
+        record["required_evidence"] = required
     if simulation is not None:
         record["simulation"] = simulation
         if simulation.get("result") != "pass":
             record["result"] = "fail"
     return record
+
+
+def _required_evidence(root: pathlib.Path) -> list[dict]:
+    """The latest line run per feature that judged required evidence: which sources,
+    their results and what each was bound to. Ids and counts only."""
+    from .metrics import load_runs
+    latest: dict[str, dict] = {}
+    for run in load_runs(root):
+        if run.get("evidence"):
+            latest[str(run["feature"])] = run
+    return [{"feature": feature, "run": run.get("_id", ""), "status": run.get("status", ""),
+             "sources": run["evidence"]} for feature, run in sorted(latest.items())]
 
 
 def render(record: dict) -> str:

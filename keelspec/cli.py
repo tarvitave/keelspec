@@ -968,6 +968,18 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
                 write=write_servers),
         }
         log("── governed agent: ST-04c Tools and the policy lens join the line")
+    # Required evidence for this tier joins Verify as the `evidence` lens. It fails
+    # closed: a tier that requires evidence with nowhere to run it refutes.
+    line_evidence = None
+    from .gate_evidence import LineEvidence, required
+    needed = required(delivery, assessment.tier)
+    if needed and not args.dry_run:
+        workdir = (lambda: builder.workdir) if builder is not None else \
+            (lambda: pathlib.Path(args.root)) if args.write else None
+        line_evidence = LineEvidence(needed, workdir, product_dir=config.product_dir)
+        agent_hooks["deterministic_lenses"] = {**agent_hooks.get("deterministic_lenses", {}),
+                                               "evidence": line_evidence.lens}
+        log("── required evidence: " + ", ".join(s.id for s in needed) + " joins Verify")
     if line_checks is not None and line_checks.lenses():
         agent_hooks["deterministic_lenses"] = {**agent_hooks.get("deterministic_lenses", {}),
                                                **line_checks.lenses()}
@@ -991,6 +1003,8 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
         raise
     if gathered.read_anything or gathered.omitted:
         report.context = gathered.manifest()
+    if line_evidence is not None:
+        report.evidence = line_evidence.to_list()
 
     # Who approves it. The change review and eligibility are code; the AI approver is
     # asked only when they all pass, and can only refuse.

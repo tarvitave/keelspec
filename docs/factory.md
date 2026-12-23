@@ -122,6 +122,8 @@ repository:
   (git blob ids). A commit pushed after approval sends it back to a person.
 - The diff still passes the change review, and touches no protected path.
 - The feature's tier, read from the product at `HEAD`, still allows AI approval.
+- Every source of [required evidence](#required-evidence) that tier names passes,
+  judged again on the pull request's own checkout.
 
 ```yaml
 # .github/workflows/keelspec-merge.yml
@@ -177,6 +179,81 @@ delivery:
 Checks run in the builder's worktree, or in your tree when the built-in builder
 writes there with `--write`. They are your commands, from your repository; a model
 never chooses them.
+
+## Required evidence
+
+`checks` apply to every tier. Required evidence is for the results a tier needs on
+top: a clean security scan for a high-risk change, say. Each source has an id, and a
+tier lists the ids it requires.
+
+```yaml
+delivery:
+  evidence:
+    - id: semgrep
+      kind: sarif
+      command: semgrep scan --sarif --output semgrep.sarif   # optional: see below
+      path: semgrep.sarif
+      fail_on: error            # error (default), warning, or none for counts only
+      max_results: {warning: 5} # optional: at most this many at a level
+      ignore_rules:             # optional: every waiver needs a reason
+        python.lang.security.audit.eval: "tests only; the code never ships"
+    - id: licences
+      kind: command
+      command: python scripts/check_licences.py
+  tiers:
+    - name: high
+      min_score: 5
+      require_evidence: [semgrep, licences]
+```
+
+- **`command`** runs where the change lives and passes on exit code 0.
+- **`sarif`** reads a SARIF 2.1.0 file, the format most code scanners write. Results
+  whose `kind` is not `fail` don't count, and a result with no level counts as a
+  warning, as SARIF says. Suppressions written inside the SARIF are ignored, because
+  an in-code `nosemgrep` comment is part of the change. Only the team's
+  `ignore_rules` waive a rule, and the record lists each one with its reason and how
+  many results it waived.
+
+**Where it runs.** In the line, required evidence joins Verify as the `evidence`
+lens. A failure is refuted and goes back through repair like a failing `checks.full`,
+so the change can't reach the gate while it fails. A `sarif` source with a `command`
+is run by the line. Without one, it's read in CI. The line records it as `pending`,
+and `keelspec merge-check` reads the file an earlier CI step wrote:
+
+```yaml
+      - run: semgrep scan --sarif --output semgrep.sarif   # path: semgrep.sarif
+      - run: keelspec merge-check --base origin/${{ github.base_ref }}
+```
+
+**The change can't supply its own evidence.** In the line, a file already at `path`
+before the scanner runs is refused: the builder may have left it. The line deletes
+the file after reading it, so it never joins the diff. In CI, a SARIF file that is
+committed in git, or that sits under the product directory or `.keelspec/`, is
+refused. Every run in it must name `HEAD` in `versionControlProvenance`, so a result
+for another commit doesn't count. Missing evidence fails: no file, a file that
+doesn't parse, a command that can't start.
+
+**Protect what the evidence depends on.** A `command` runs your repository's code,
+and most scanners read their rules from the repository. A change that edits the
+scanner's script or its rules could weaken the scan it is judged by. Add those paths
+to `delivery.escalate`, so a change to them always goes to a person:
+
+```yaml
+  escalate:
+    - name: evidence
+      paths: [".semgrep.yml", "scripts/check_licences.py"]
+      reason: the scan a change is judged by
+```
+
+**What is recorded.** The run record, `keelspec merge-check --json` and
+`keelspec evidence` list each source by id, kind and result, what it was bound to (a
+tree hash for anything run on the change, the commit for a SARIF file read in CI),
+counts by level, the rule ids that counted and the waivers. No finding message, file
+path or code snippet from a tool is recorded. Nothing here replaces your repository's
+required status checks: branch protection applies one set of checks to every pull
+request, and this adds checks that depend on the feature's risk and are kept with its
+record. `validate` reports a tier that requires an undeclared source (PAC-090) and a
+malformed source (PAC-091).
 
 ## What the line reads before it asks
 

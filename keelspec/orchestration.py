@@ -355,6 +355,8 @@ class RunReport:
     change: dict[str, Any] = dataclasses.field(default_factory=dict)
     approval: dict[str, Any] = dataclasses.field(default_factory=dict)
     checks: dict[str, Any] = dataclasses.field(default_factory=dict)
+    # Required evidence for the tier: id, result, binding and counts per source.
+    evidence: list[dict[str, Any]] = dataclasses.field(default_factory=list)
 
     @property
     def blocking(self) -> list[Verdict]:
@@ -389,7 +391,8 @@ class RunReport:
             out["usage"] = self.usage
         # Only when present, so a run record from a project that declares no
         # context keeps the shape it always had.
-        for key in ("change", "approval", "checks", "advisory", "assumed", "context"):
+        for key in ("change", "approval", "checks", "evidence", "advisory", "assumed",
+                    "context"):
             if getattr(self, key):
                 out[key] = getattr(self, key)
         return out

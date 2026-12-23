@@ -7,6 +7,7 @@ project's own product model. Nothing about a specific domain lives in the engine
 from __future__ import annotations
 
 import pathlib
+from typing import Any
 
 import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -86,6 +87,27 @@ class RiskTier(BaseModel):
     # rule hit, under the diff-size limit, every critic answered and none refuted.
     # The agent can only say no on top of that; it cannot widen what qualifies.
     ai_approval: bool = False
+    # Evidence sources (ids from delivery.evidence) a change at this tier must pass.
+    require_evidence: list[str] = Field(default_factory=list)
+
+
+class EvidenceSource(BaseModel):
+    """A result from a tool the team already runs, required by tier (gate_evidence).
+
+    Kinds and rules are checked by ``validate`` (PAC-091) rather than here, so a
+    mistake is reported with a code and a location instead of stopping every command.
+    """
+
+    id: str
+    kind: str
+    # command: what to run. sarif: what writes the file in the line; absent, the
+    # file is written by an earlier CI step and read by `keelspec merge-check`.
+    command: str | None = None
+    path: str | None = None                       # sarif: the file to read
+    fail_on: str = "error"                        # error | warning | none
+    max_results: dict[str, Any] = Field(default_factory=dict)   # level -> limit
+    ignore_rules: dict[str, Any] = Field(default_factory=dict)  # rule id -> reason
+    timeout: int = 900
 
 
 class EscalationRule(BaseModel):
@@ -165,6 +187,8 @@ class Delivery(BaseModel):
     # this many are waiting for review or running.
     review_capacity: int | None = None
     checks: Checks | None = None
+    # Results from the team's own tools that a tier can require (require_evidence).
+    evidence: list[EvidenceSource] = Field(default_factory=list)
     # What Understand and Disambiguate read besides the graph. Absent, they read
     # only the graph, and a feature that is already built is questioned as if it
     # were not.
