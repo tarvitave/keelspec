@@ -1,7 +1,7 @@
 ---
 id: FEAT-external-gate-evidence
 title: "Required evidence: a risk tier can require results from tools the team already runs"
-status: building
+status: shipped
 outcome: OUT-agent-changes-pass-risk-review
 nfrs: [NFR-evidence-not-supplied-by-the-change]
 customer_impact: high

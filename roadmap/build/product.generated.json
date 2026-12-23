@@ -76,7 +76,7 @@
       "reversible": true,
       "rollback": null,
       "runbook": null,
-      "status": "building",
+      "status": "shipped",
       "title": "Required evidence: a risk tier can require results from tools the team already runs"
     },
     {
