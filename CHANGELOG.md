@@ -15,7 +15,7 @@ before anything uses it:
 
 | block | owner |
 |---|---|
-| `PAC-000` to `PAC-099` | the core library (`07x` agents, `08x` workflows, `09x` spare) |
+| `PAC-000` to `PAC-099` | the core library (`07x` agents, `08x` workflows, `09x` required evidence) |
 | `PAC-100` to `PAC-899` | official plugin packs, one block of a hundred each, assigned in `keelspec/diagnostics.py` (`BLOCKS`) before the pack's first release |
 | `PAC-900` to `PAC-999` | your project's own checks, registered with `register()`; no official code will use them |
 
@@ -23,6 +23,22 @@ A pack never ships a code outside its block, so two packs can never collide.
 `keelspec.diagnostics.block_of("PAC-123")` says who owns a number.
 
 ## [Unreleased]
+
+### Added
+
+- **Required evidence** (FEAT-external-gate-evidence). `delivery.evidence` declares
+  results from tools a team already runs, and a risk tier lists the ones it needs in
+  `require_evidence`. A `command` source passes on exit 0. A `sarif` source reads a
+  SARIF 2.1.0 file and fails at a level (`fail_on`) or over a count per level
+  (`max_results`). Waivers (`ignore_rules`) each need a reason, and in-file SARIF
+  suppressions are ignored. In the line it joins Verify as the `evidence` lens;
+  `keelspec merge-check` judges it again in CI, reading SARIF files an earlier CI
+  step wrote. Results are bound to a tree hash or to `HEAD`. A file the change could
+  have written is refused, and missing evidence fails. The run record,
+  `merge-check --json` and `keelspec evidence` hold ids, results, counts, rule ids
+  and waiver reasons, never a tool's findings text. See `docs/factory.md`.
+- **PAC-090** (a tier requires an undeclared evidence source) and **PAC-091** (a
+  malformed evidence source).
 
 ## [1.3.1] — 2026-12-22
 

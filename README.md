@@ -341,6 +341,10 @@ identical to native-only; if the call fails it abstains rather than blocking.
   `ai_approval: true` lets the AI approver sign off a change the deterministic
   change review finds low risk, and your CI merges it after `keelspec merge-check`.
   The agent can refuse a change that qualifies, never approve one that does not.
+- **A tier can require your own tools' results.** `require_evidence` names sources
+  in `delivery.evidence`: a command, or a SARIF file from a scanner you already run.
+  The line and `merge-check` both judge them, bound to the exact change, and a file
+  the change could have written is refused (`docs/factory.md`).
 - **Minor findings do not block.** A gate that fires on nitpicks trains people to
   bypass it, and a bypassed gate is worse than none.
 - **An unreachable critic abstains.** One flaky provider must not become an outage.

@@ -13,10 +13,11 @@ new one. Ranges mirror the original product-as-code design:
   * ``07x`` — governed agents (``presets: [agents]``): tools, policies, scenarios,
     and the runtime that enforces them
   * ``08x`` — governed workflows (``presets: [agents, workflows]``)
+  * ``09x`` — required evidence (``delivery.evidence``, a tier's ``require_evidence``)
 
 Who owns which numbers (the block policy, see ``BLOCKS``):
 
-  * ``PAC-000`` to ``PAC-099`` — this library. ``09x`` is the core's spare room.
+  * ``PAC-000`` to ``PAC-099`` — this library. ``090`` and ``091`` are in use.
   * ``PAC-100`` to ``PAC-899`` — official plugin packs, one block of a hundred
     each. A block is assigned here, in the core, before the pack ships a code, so
     two packs can never collide. A pack never uses a number outside its block.
@@ -66,6 +67,10 @@ CODES: dict[str, str] = {
     "PAC-088": ("a workflow step is malformed: a duplicate id, an unknown kind, or a field "
                 "its kind needs"),
     "PAC-089": "a workflow scenario does not fit its workflow (path, decisions, approvals, input)",
+    # 09x: required evidence (delivery.evidence and a tier's require_evidence)
+    "PAC-090": "a risk tier requires an evidence source that delivery.evidence does not declare",
+    "PAC-091": ("an evidence source is malformed: a duplicate id, an unknown kind, a missing "
+                "command or path, an invalid fail_on or max_results, or a waiver with no reason"),
 }
 
 # The block policy (I-3: codes are API, so numbers are allocated before they are used).

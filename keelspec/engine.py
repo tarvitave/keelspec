@@ -157,6 +157,10 @@ def validate(config: Config, root: str | pathlib.Path = ".", registry=None) -> R
     """Run schema + id + reference + staleness checks (+ any plugin checks); return a Report."""
     report = Report()
     bundle = load(config, root)
+    # required evidence in delivery (PAC-090, PAC-091): config, so no artifact to blame.
+    from .gate_evidence import config_problems
+    for code, message, cfg_field in config_problems(config.delivery):
+        report.add(code, message, "product.config.yaml", field=cfg_field)
     # id sets per type, for reference resolution.
     ids_by_type = {name: {r["id"] for r in recs if r["id"]} for name, recs in bundle.items()}
 

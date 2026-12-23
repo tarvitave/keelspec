@@ -189,6 +189,10 @@ def eligibility(report: Any, tier: Any, change: dict | None, reviewed: dict | No
     abstained = [v.lens for v in report.verdicts if v.abstained]
     if abstained:
         why.append("critic(s) did not answer: " + ", ".join(abstained))
+    failed = [e["id"] for e in getattr(report, "evidence", None) or [] if e.get("result") != "pass"
+              and e.get("result") != "pending"]
+    if failed:
+        why.append("required evidence did not pass: " + ", ".join(failed))
     refuted = [f"{v.lens} ({v.severity})" for v in report.verdicts if v.refuted]
     if refuted:
         why.append("critic(s) found something, even if not blocking: " + ", ".join(refuted))
@@ -395,4 +399,14 @@ def merge_check(config: Any, root: str | pathlib.Path, base: str, *,
         if assessment.tier is None or not assessment.tier.ai_approval:
             why.append(f"the feature's tier at HEAD ({info['tier'] or 'none'}) does not "
                        "allow AI approval")
+        # Required evidence, judged again here on the pull request's own checkout: a
+        # SARIF file an earlier CI step wrote, bound to HEAD, and every command re-run.
+        from .gate_evidence import evaluate, required
+        needed = required(config.delivery, assessment.tier)
+        if needed:
+            results = evaluate(needed, root, mode="ci", product_dir=config.product_dir)
+            info["evidence"] = [r.to_dict() for r in results]
+            for r in results:
+                if r.result != "pass":
+                    why.append(f"required evidence '{r.id}' did not pass: {r.reason}")
     return not why, why, info
