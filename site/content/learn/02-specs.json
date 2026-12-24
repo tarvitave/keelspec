@@ -1,0 +1,37 @@
+{
+ "lesson": "02-specs",
+ "events": [
+  {
+   "say": "Every reference between specs has to resolve. Break one on purpose:"
+  },
+  {
+   "say": "edit product/features/FEAT-browse-pets.md: grounding TERM-pet -> TERM-pets"
+  },
+  {
+   "cmd": "keelspec validate",
+   "code": 1,
+   "out": "ERROR PAC-020 product/features/FEAT-browse-pets.md: grounding 'TERM-pets' does not resolve to a rules, constraints or terms id\nERROR PAC-060 build/product.generated.json is stale — 1 artifact(s) differ: FEAT-browse-pets — run: keelspec build (and commit it)\n\nkeelspec: features 4, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 2 error(s), 0 warning(s)."
+  },
+  {
+   "say": "Put it back, then change a title without rebuilding the bundle:"
+  },
+  {
+   "say": "edit product/features/FEAT-search-by-species.md: a new title"
+  },
+  {
+   "cmd": "keelspec validate",
+   "code": 1,
+   "out": "ERROR PAC-060 build/product.generated.json is stale — 1 artifact(s) differ: FEAT-search-by-species — run: keelspec build (and commit it)\n\nkeelspec: features 4, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 1 error(s), 0 warning(s)."
+  },
+  {
+   "cmd": "keelspec build",
+   "code": 0,
+   "out": "wrote build/product.generated.json"
+  },
+  {
+   "cmd": "keelspec validate",
+   "code": 0,
+   "out": "\nkeelspec: features 4, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 0 error(s), 0 warning(s)."
+  }
+ ]
+}

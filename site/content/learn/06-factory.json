@@ -1,0 +1,54 @@
+{
+ "lesson": "06-factory",
+ "events": [
+  {
+   "say": "Two features are ready. Run them down the line together."
+  },
+  {
+   "cmd": "keelspec line --status ready --parallel 1 --builder claude-code --branch",
+   "code": 1,
+   "out": "── [FEAT-search-by-species] risk tier: light (score 0)\n── [FEAT-search-by-species] checks: checks join Verify\n── [FEAT-search-by-species] Understand\n── [FEAT-search-by-species] Disambiguate\n── [FEAT-search-by-species] Design\n── [FEAT-search-by-species] Develop\n── [FEAT-search-by-species] Clean\n── [FEAT-search-by-species] Test\n── [FEAT-search-by-species] Verify\n── [FEAT-search-by-species] Report\n── [FEAT-search-by-species] approval: AI approver (low risk)\n── [FEAT-search-by-species] the change is saved as ~/pet-store/.keelspec/runs/FEAT-search-by-species-20261224T090000Z.patch\n── [FEAT-search-by-species] your working tree was not touched (pass --write to apply it)\n── [FEAT-search-by-species] run saved to ~/pet-store/.keelspec/runs/FEAT-search-by-species-20261224T090000Z.json\n── [FEAT-search-by-species] branch keelspec/FEAT-search-by-species: the change and its run record, ready to push\n── [FEAT-search-by-species] proposed, approval: ai\n── [FEAT-senior-pet-fee-waiver] risk tier: high (score 5)\n── [FEAT-senior-pet-fee-waiver] checks: checks join Verify\n── [FEAT-senior-pet-fee-waiver] Understand\n── [FEAT-senior-pet-fee-waiver] Disambiguate\nHuman gate: the spec needs accepting by shelter-manager.\nComplete ~/pet-store/.keelspec/disambiguations/FEAT-senior-pet-fee-waiver.json, then run this again.\n── [FEAT-senior-pet-fee-waiver] run saved to ~/pet-store/.keelspec/runs/FEAT-senior-pet-fee-waiver-20261224T090000Z.json\n── [FEAT-senior-pet-fee-waiver] blocked\nFEAT-search-by-species      proposed (AI-approved)  branch keelspec/FEAT-search-by-species\nFEAT-senior-pet-fee-waiver  blocked  -- the builder and every critic share a model vendor (anthropic); add --cross-provider for a critic outside the builder's family\n\n0 proposal(s) waiting for a person."
+  },
+  {
+   "say": "The fee waiver is high risk: the shelter manager accepts its spec first."
+  },
+  {
+   "cmd": "cat .keelspec/disambiguations/FEAT-senior-pet-fee-waiver.json",
+   "code": 0,
+   "out": "{\n  \"feature\": \"FEAT-senior-pet-fee-waiver\",\n  \"status\": \"pending\",\n  \"instructions\": \"Fill in every \\\"answer\\\". Each listed role must then put a name in \\\"by\\\" to accept the spec. Re-run orchestrate when done.\",\n  \"approvals\": [\n    {\n      \"role\": \"shelter-manager\",\n      \"by\": \"\",\n      \"at\": \"\"\n    }\n  ],\n  \"questions\": []\n}"
+  },
+  {
+   "say": "edit that file: put the manager's name in \"by\", then run it again"
+  },
+  {
+   "cmd": "keelspec line FEAT-senior-pet-fee-waiver --builder claude-code --branch",
+   "code": 0,
+   "out": "── [FEAT-senior-pet-fee-waiver] risk tier: high (score 5)\n── [FEAT-senior-pet-fee-waiver] checks: checks join Verify\n── [FEAT-senior-pet-fee-waiver] Understand\n── [FEAT-senior-pet-fee-waiver] Disambiguate\n── [FEAT-senior-pet-fee-waiver] Design\n── [FEAT-senior-pet-fee-waiver] Develop\n── [FEAT-senior-pet-fee-waiver] Clean\n── [FEAT-senior-pet-fee-waiver] Test\n── [FEAT-senior-pet-fee-waiver] Verify\n── [FEAT-senior-pet-fee-waiver] Report\n── [FEAT-senior-pet-fee-waiver] approval: needs a person -- its risk tier does not allow AI approval (high); escalation rule 'fees': adoption fees are money (petstore/adoptions.py)\n── [FEAT-senior-pet-fee-waiver] the change is saved as ~/pet-store/.keelspec/runs/FEAT-senior-pet-fee-waiver-20261224T090000Z.patch\n── [FEAT-senior-pet-fee-waiver] your working tree was not touched (pass --write to apply it)\n── [FEAT-senior-pet-fee-waiver] run saved to ~/pet-store/.keelspec/runs/FEAT-senior-pet-fee-waiver-20261224T090000Z.json\n── [FEAT-senior-pet-fee-waiver] branch keelspec/FEAT-senior-pet-fee-waiver: the change and its run record, ready to push\n── [FEAT-senior-pet-fee-waiver] proposed, approval: human\nFEAT-search-by-species      proposed (AI-approved)  branch keelspec/FEAT-search-by-species\nFEAT-senior-pet-fee-waiver  proposed (needs review)  branch keelspec/FEAT-senior-pet-fee-waiver\n\n1 proposal(s) waiting for a person."
+  },
+  {
+   "say": "The ledger: who has to look at what."
+  },
+  {
+   "cmd": "keelspec line",
+   "code": 0,
+   "out": "FEAT-search-by-species      proposed (AI-approved)  branch keelspec/FEAT-search-by-species\nFEAT-senior-pet-fee-waiver  proposed (needs review)  branch keelspec/FEAT-senior-pet-fee-waiver\n\n1 proposal(s) waiting for a person."
+  },
+  {
+   "say": "In CI, on the pull request for the AI-approved branch:"
+  },
+  {
+   "cmd": "keelspec merge-check --base origin/main",
+   "code": 0,
+   "out": "merge-check: FEAT-search-by-species-20261224T090000Z is AI-approved and low risk; the pull request may merge without a person's review",
+   "where": "ci"
+  },
+  {
+   "say": "Dana reviews the fee waiver's pull request, and marks it done:"
+  },
+  {
+   "cmd": "keelspec line --reviewed FEAT-senior-pet-fee-waiver --by \"Dana Ops\"",
+   "code": 0,
+   "out": "FEAT-senior-pet-fee-waiver: reviewed"
+  }
+ ]
+}

@@ -41,6 +41,12 @@ walks one business process (a rejected payment) through AI agents, MCP tool serv
 policies, a workflow, scenarios, the agent inventory and evidence in about twenty
 minutes, with no API key.
 
+Want to learn it by building something? [The course](https://keelspec.com/learn/) is
+seven hands-on lessons on a small pet adoption shelter (`examples/pet-store/`): specs
+as code, an AI agent with tools and policies, scenarios, a workflow with human
+approval, and the factory line, where a coding agent changes the shelter's code behind
+the gate. Every lesson has a replay recorded from real runs.
+
 1. Describe your artifact types in `product.config.yaml`:
 
    ```yaml

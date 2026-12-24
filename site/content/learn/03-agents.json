@@ -1,0 +1,34 @@
+{
+ "lesson": "03-agents",
+ "events": [
+  {
+   "say": "May the adoption helper refund a fee? Ask the policy engine."
+  },
+  {
+   "cmd": "keelspec policy explain AGENT-adoption-helper TOOL-adoptions refund_fee '{\"adoption_id\": \"A-1\"}'",
+   "code": 0,
+   "out": "{\n  \"agent\": \"AGENT-adoption-helper\",\n  \"call\": \"TOOL-adoptions.refund_fee\",\n  \"side_effects\": \"money\",\n  \"decision\": {\n    \"effect\": \"deny\",\n    \"policy_ids\": [\n      \"POL-no-refunds\"\n    ],\n    \"reason\": \"denied by POL-no-refunds\",\n    \"redact_classes\": [],\n    \"approvers\": []\n  },\n..."
+  },
+  {
+   "say": "And record an adoption?"
+  },
+  {
+   "cmd": "keelspec policy explain AGENT-adoption-helper TOOL-adoptions record_adoption '{\"pet_id\": \"P-101\", \"adopter_name\": \"Sam Lee\", \"adopter_email\": \"sam@example.com\"}'",
+   "code": 0,
+   "out": "{\n  \"agent\": \"AGENT-adoption-helper\",\n  \"call\": \"TOOL-adoptions.record_adoption\",\n  \"side_effects\": \"money\",\n  \"decision\": {\n    \"effect\": \"require_approval\",\n    \"policy_ids\": [\n      \"POL-adoption-needs-approval\"\n    ],\n    \"reason\": \"TOOL-adoptions.record_adoption needs approval by shelter-manager\",\n    \"redact_classes\": [\n      \"pii\"\n    ],\n    \"approvers\": [\n..."
+  },
+  {
+   "say": "Start both MCP servers and compare them with their TOOL- specs:"
+  },
+  {
+   "cmd": "keelspec tools check",
+   "code": 0,
+   "out": "keelspec tools: 2 server(s) checked, 0 PAC-073 finding(s), 0 unreachable"
+  },
+  {
+   "cmd": "keelspec inventory",
+   "code": 0,
+   "out": "# Agent inventory\n\nDerived by `keelspec inventory` from the agent, tool, policy, scenario and workflow artifacts. Regenerate it; do not edit it.\n\n| id | owner | criticality | status | strongest_side_effect | money_operations | approvers | data_classes | simulation | workflows |\n|---|---|---|---|---|---|---|---|---|---|\n| AGENT-adoption-helper | shelter-manager | medium | building | money | TOOL-adoptions.record_adoption (approval), TOOL-adoptions.refund_fee (deny) | shelter-manager | public, pii, financial | not simulated | WF-adoption |\n..."
+  }
+ ]
+}

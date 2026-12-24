@@ -1,0 +1,21 @@
+{
+ "lesson": "01-setup",
+ "events": [
+  {
+   "say": "The shelter's own tests: plain unittest, no dependencies."
+  },
+  {
+   "cmd": "python -m unittest discover -s tests -q",
+   "code": 0,
+   "out": "----------------------------------------------------------------------\nRan 9 tests in 1.0s\n\nOK"
+  },
+  {
+   "say": "The gate. It reads product.config.yaml and every spec under product/."
+  },
+  {
+   "cmd": "keelspec validate",
+   "code": 0,
+   "out": "\nkeelspec: features 4, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 0 error(s), 0 warning(s)."
+  }
+ ]
+}

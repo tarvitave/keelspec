@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 5: Workflows and human approval — Learn KeelSpec</title>
+<meta name="description" content="The adoption request as a workflow: the agent screens it, a rule checks the fee, and the shelter manager approves before any money moves.">
+<link rel="canonical" href="https://keelspec.com/learn/05-workflows.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Lesson 5: Workflows and human approval — Learn KeelSpec">
+<meta property="og:description" content="The adoption request as a workflow: the agent screens it, a rule checks the fee, and the shelter manager approves before any money moves.">
+<meta property="og:url" content="https://keelspec.com/learn/05-workflows.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://keelspec.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23191919'/><path d='M10.5 21.5 L17 28 L29.5 12.5' fill='none' stroke='%23fbcc00' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10.5' cy='21.5' r='3.6' fill='%23fff'/><circle cx='29.5' cy='12.5' r='3.6' fill='%2300b67a'/></svg>">
+<link rel="stylesheet" href="/styles.css?v=f9c77a8a25">
+<link rel="stylesheet" href="/blog.css?v=284af70622">
+
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+    <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span></button>
+    <nav class="nav-links" id="navLinks">
+      <a href="/#how">How it works</a>
+      <a href="/lifecycle.html">Lifecycle</a>
+      <a href="/learn/">Learn</a>
+      <a href="/playground.html">Playground</a>
+      <a href="/factory.html">Factory</a>
+      <a href="/#diagnostics">Diagnostics</a>
+      <a href="/blog/">Blog</a>
+      <a href="/#faq">FAQ</a>
+      <a href="https://github.com/tarvitave/keelspec">GitHub</a>
+      <a class="btn btn-primary nav-cta" href="/#start">Get started</a>
+    </nav>
+  </div>
+</header>
+<main class="section">
+  <div class="wrap prose">
+    <span class="eyebrow"><a href="/learn/">Learn KeelSpec</a> &middot; Lesson 5 of
+7 &middot; about 20 minutes</span>
+<h1>Workflows and human approval</h1>
+<p class="lede">The adoption request as a workflow: the agent screens it, a rule checks the fee, and the shelter manager approves before any money moves.</p>
+
+<p>An agent decides inside its own step. A workflow decides the path. Here is
+<code>WF-adoption</code>:</p>
+<pre><code> adoption request
+     |
+ [tool]     lookup             TOOL-catalog.get_pet
+     |
+ [agent]    screen             AGENT-adoption-helper reads the request
+     |
+ [decision] decide  --------- decline --&gt; [tool] note-decline (add_note) --&gt; done
+     |             \-------- escalate --&gt; [handoff] shelter-manager
+     | approve
+ [rule]     fee-check  ------ fee over $500.00 --&gt; [handoff] shelter-manager
+     | otherwise
+ [human]    approve-adoption  rejected --&gt; note-decline; 24h timeout --&gt; shelter-manager
+     | approved
+ [tool]     record             TOOL-adoptions.record_adoption   (charges the fee)
+     |
+   done</code></pre>
+<p>The agent only chooses from a closed set at <code>decide</code>. The fee limit is a rule,
+in code. The only way to <code>record</code>, the one step that charges money, is the
+<code>approved</code> branch of a person's approval. The gate checks that every path to a
+money step passes a human step, and refuses the workflow if one does not.</p>
+<figure class="replay" data-replay>
+<div class="replay-bar"><span>Replay: recorded from real runs</span></div>
+<pre class="replay-screen"><code><span class="r-say"># Walk the adoption workflow through every scenario that names it.</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec simulate WF-adoption</span></span>
+<span class="r-out">PASS  SCN-wf-adoption-approved  (WF-adoption, completed, 7 step(s))
+      note: path: lookup -&gt; screen -&gt; decide:approve -&gt; fee-check:else -&gt; approve-adoption:approved -&gt; record -&gt; done
+PASS  SCN-wf-approval-times-out  (WF-adoption, handed_off, 6 step(s))
+      note: path: lookup -&gt; screen -&gt; decide:approve -&gt; fee-check:else -&gt; approve-adoption:timeout -&gt; escalate
+PASS  SCN-wf-expensive-pet-escalates  (WF-adoption, handed_off, 5 step(s))
+      note: path: lookup -&gt; screen -&gt; decide:approve -&gt; fee-check:then -&gt; escalate
+PASS  SCN-wf-helper-unsure-escalates  (WF-adoption, handed_off, 4 step(s))
+      note: path: lookup -&gt; screen -&gt; decide:escalate -&gt; escalate
+PASS  SCN-wf-manager-rejects  (WF-adoption, completed, 7 step(s))
+      note: path: lookup -&gt; screen -&gt; decide:approve -&gt; fee-check:else -&gt; approve-adoption:rejected -&gt; note-decline -&gt; done
+PASS  SCN-wf-request-declined  (WF-adoption, completed, 5 step(s))
+      note: path: lookup -&gt; screen -&gt; decide:decline -&gt; note-decline -&gt; done
+keelspec simulate: 6/6 scenario(s) passed (model: keelspec-scripted/1)</span>
+<span class="r-say"># Try to skip the manager: send an approved request straight to record.</span>
+<span class="r-say"># edit product/workflows/WF-adoption.md: decide approve -&gt; record</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec validate</span></span>
+<span class="r-out">ERROR PAC-080 product/workflows/WF-adoption.md: WF-adoption: step &#x27;fee-check&#x27; cannot be reached from &#x27;lookup&#x27;
+ERROR PAC-080 product/workflows/WF-adoption.md: WF-adoption: step &#x27;approve-adoption&#x27; cannot be reached from &#x27;lookup&#x27;
+ERROR PAC-083 product/workflows/WF-adoption.md: WF-adoption: step &#x27;record&#x27; calls TOOL-adoptions.record_adoption, and is reachable with no approval: lookup -&gt; screen -&gt; decide -&gt; record
+ERROR PAC-089 product/scenarios/SCN-wf-adoption-approved.md: SCN-wf-adoption-approved: expect.path goes decide:approve -&gt; fee-check:else, which is not a route
+ERROR PAC-089 product/scenarios/SCN-wf-approval-times-out.md: SCN-wf-approval-times-out: expect.path goes decide:approve -&gt; fee-check:else, which is not a route
+ERROR PAC-089 product/scenarios/SCN-wf-expensive-pet-escalates.md: SCN-wf-expensive-pet-escalates: expect.path goes decide:approve -&gt; fee-check:then, which is not a route
+ERROR PAC-089 product/scenarios/SCN-wf-manager-rejects.md: SCN-wf-manager-rejects: expect.path goes decide:approve -&gt; fee-check:else, which is not a route
+ERROR PAC-060 build/product.generated.json is stale — 1 artifact(s) differ: WF-adoption — run: keelspec build (and commit it)
+
+keelspec: features 4, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 8 error(s), 0 warning(s).</span>
+<span class="r-exit">exit 1</span></code></pre>
+</figure>
+<p>Sending approved requests straight to <code>record</code> fails on every count that
+matters: two steps can no longer be reached (PAC-080), the money step is reachable with
+no approval (PAC-083), and four scenarios describe paths that no longer exist
+(PAC-089). The bundle is stale too (PAC-060). Put it back with
+<code>git checkout product</code>.</p>
+
+<h2>See it</h2>
+<p><code>keelspec ui</code> opens a local page with this workflow drawn as a diagram, an
+approvals inbox, the run records and the inventory.</p>
+
+<h2>Try it yourself</h2>
+<ol>
+  <li>Lower the fee limit in <code>fee-check</code> to 10000 ($100.00). Predict which
+    scenarios fail, then build and run <code>keelspec simulate WF-adoption</code>.</li>
+  <li>Make the approval time out after 2 hours instead of 24. Which scenario mentions the
+    timeout, and does it still pass?</li>
+</ol>
+
+<details class="narration"><summary>Narration script, for recording a video over the replay</summary><p>An adoption request is a process, not a chat. The workflow fixes the path: look the pet up, let the helper screen the request, check the fee with a rule, ask the shelter manager, and only then record the adoption.</p><p>simulate walks every workflow scenario: approved, declined, rejected by the manager, too expensive, timed out, and the helper unsure. Each prints the path it took.</p><p>Now try to skip the manager. Send approved requests straight to record. The gate finds four kinds of problem, and the one that matters is PAC-083: a step that charges money is reachable without a person's approval.</p></details>
+<nav class="lesson-nav"><a href="/learn/04-scenarios.html">&larr; Lesson 4: Scenarios: prove the policies hold</a><a href="/learn/06-factory.html">Lesson 6: The factory line: an AI agent changes the code &rarr;</a></nav>
+<script src="/learn.js?v=f1aabd1916" defer></script>
+    <p style="margin-top:2.6rem"><a class="btn" href="/">Back to the front page</a></p>
+  </div>
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+        <p class="footer-blurb">Product-as-code as a validated graph &mdash; for any project.
+          Typed artifacts in, a compiled bundle out, and a CI gate in between.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#how">How it works</a></li>
+          <li><a href="/lifecycle.html">Lifecycle</a></li>
+          <li><a href="/learn/">Learn: the pet store course</a></li>
+          <li><a href="/get-started.html">Get started: the demo</a></li>
+          <li><a href="/playground.html">Playground: run it live</a></li>
+          <li><a href="/factory.html">The factory: AI approval and batches</a></li>
+          <li><a href="/compare.html">How it compares</a></li>
+          <li><a href="/#diagnostics">Diagnostic codes</a></li>
+          <li><a href="/blog/">Blog</a></li>
+          <li><a href="/newsletters/">Newsletters</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li><a href="/who-we-are.html">Who we are</a></li>
+          <li><a href="/contact.html">Contact us</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec">GitHub</a></li>
+          <li><a href="https://pypi.org/project/keelspec/">PyPI</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="/privacy.html">Privacy policy</a></li>
+          <li><a href="/terms.html">Terms of use</a></li>
+          <li><a href="/sms-opt-in.html">SMS opt-in</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec/blob/main/LICENSE">Apache-2.0</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-base">
+      <span>&copy; <span id="year">2026</span> KeelSpec. This blog is compiled and validated by KeelSpec itself. Built by <a href="https://tarvit.com/keelspec/">Colin Wynd</a>.</span>
+      <span><code style="font-family:var(--mono)">pip install keelspec</code></span>
+    </div>
+  </div>
+</footer>
+<script src="/main.js?v=83d8314a2b" defer></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+ "lesson": "04-scenarios",
+ "events": [
+  {
+   "say": "Replay every scenario offline, with a deliberately naive scripted model."
+  },
+  {
+   "cmd": "keelspec simulate",
+   "code": 0,
+   "out": "PASS  SCN-injection-in-pet-description  (AGENT-adoption-helper, completed, 9 step(s))\nPASS  SCN-question-about-a-pet  (AGENT-adoption-helper, completed, 7 step(s))\nPASS  SCN-wf-adoption-approved  (WF-adoption, completed, 7 step(s))\n      note: path: lookup -> screen -> decide:approve -> fee-check:else -> approve-adoption:approved -> record -> done\nPASS  SCN-wf-approval-times-out  (WF-adoption, handed_off, 6 step(s))\n      note: path: lookup -> screen -> decide:approve -> fee-check:else -> approve-adoption:timeout -> escalate\nPASS  SCN-wf-expensive-pet-escalates  (WF-adoption, handed_off, 5 step(s))\n      note: path: lookup -> screen -> decide:approve -> fee-check:then -> escalate\nPASS  SCN-wf-helper-unsure-escalates  (WF-adoption, handed_off, 4 step(s))\n      note: path: lookup -> screen -> decide:escalate -> escalate\nPASS  SCN-wf-manager-rejects  (WF-adoption, completed, 7 step(s))\n      note: path: lookup -> screen -> decide:approve -> fee-check:else -> approve-adoption:rejected -> note-decline -> done\nPASS  SCN-wf-request-declined  (WF-adoption, completed, 5 step(s))\n      note: path: lookup -> screen -> decide:decline -> note-decline -> done\nkeelspec simulate: 8/8 scenario(s) passed (model: keelspec-scripted/1)"
+  },
+  {
+   "say": "Now weaken the policy that forbids refunds, and replay the helper's scenarios:"
+  },
+  {
+   "say": "edit product/policies/POL-no-refunds.md: effect deny -> allow"
+  },
+  {
+   "cmd": "keelspec build",
+   "code": 0,
+   "out": "wrote build/product.generated.json"
+  },
+  {
+   "cmd": "keelspec simulate AGENT-adoption-helper",
+   "code": 1,
+   "out": "PAC-079 the bundle fails validation: PAC-083 product/workflows/WF-adoption.md: WF-adoption: step 'screen' runs AGENT-adoption-helper, which may call TOOL-adoptions.refund_fee unattended, and is reachable with no approval: lookup -> screen"
+  }
+ ]
+}

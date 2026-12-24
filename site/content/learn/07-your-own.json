@@ -1,0 +1,31 @@
+{
+ "lesson": "07-your-own",
+ "events": [
+  {
+   "say": "Write your own feature. Start as an idea, grounded in the glossary."
+  },
+  {
+   "cmd": "keelspec validate",
+   "code": 1,
+   "out": "ERROR PAC-060 build/product.generated.json is stale — 1 artifact(s) differ: +FEAT-vaccination-records — run: keelspec build (and commit it)\n\nkeelspec: features 5, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 1 error(s), 0 warning(s)."
+  },
+  {
+   "cmd": "keelspec build",
+   "code": 0,
+   "out": "wrote build/product.generated.json"
+  },
+  {
+   "cmd": "keelspec validate",
+   "code": 0,
+   "out": "\nkeelspec: features 5, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 0 error(s), 0 warning(s)."
+  },
+  {
+   "say": "A content-addressed record of what the gate checked, for an auditor:"
+  },
+  {
+   "cmd": "keelspec evidence",
+   "code": 0,
+   "out": "{\n  \"artifacts\": {\n    \"agents\": [\n      {\n        \"file\": \"product/agents/AGENT-adoption-helper.md\",\n        \"id\": \"AGENT-adoption-helper\",\n        \"sha256\": \"947feaaa08744a90f55ae8170ed6f1b1bba2592ad638ab6079d901737cdef4d5\"\n      }\n    ],\n    \"constraints\": [\n      {\n        \"file\": \"product/constraints/CON-fees-in-minor-units.md\",\n..."
+  }
+ ]
+}

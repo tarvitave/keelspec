@@ -18,6 +18,7 @@ from pdlc_page import BODY as PDLC_BODY  # noqa: E402
 from factory_page import BODY as FACTORY_BODY  # noqa: E402
 from playground_page import BODY as PLAYGROUND_BODY  # noqa: E402
 from playground_page import extra_head as playground_head  # noqa: E402
+import learn_page  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "public"
 UPDATED = "23 August 2026"
@@ -335,9 +336,14 @@ PAGES["factory.html"] = (
     prose("The factory", FACTORY_BODY, updated=False))
 
 
+for _name, (_title, _desc, _body) in learn_page.pages().items():
+    PAGES[_name] = (_title, _desc, prose(_title, _body, updated=False))
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     for filename, (title, desc, body) in PAGES.items():
+        (OUT / filename).parent.mkdir(parents=True, exist_ok=True)
         (OUT / filename).write_text(
             page(title, desc, body, "/" + filename, HEADS.get(filename, "")),
             encoding="utf-8", newline="\n")
