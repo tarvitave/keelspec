@@ -26,6 +26,14 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ### Added
 
+- **GitHub check runs as required evidence** (`kind: github_check`). A source names a
+  check run and the numeric id of the GitHub App that must have written it;
+  `keelspec merge-check` reads the pull request's head commit, waits up to `timeout`
+  (900s) for the run, and passes on a conclusion in `accept` (`success` by default;
+  `neutral` and `skipped` when listed). Same-name runs from other apps are ignored
+  and reported; commit statuses are never read. The GitHub Actions app is PAC-092
+  unless `trust_actions_app` gives the team's reason, which then travels with every
+  result. Standard library only; the record holds no check run output.
 - **A course, at keelspec.com/learn/**: seven lessons on a new example,
   `examples/pet-store/`, a small pet adoption shelter (Python standard library only)
   with its specs, an AI adoption helper, two MCP tool servers, policies, a workflow

@@ -108,6 +108,15 @@ class EvidenceSource(BaseModel):
     max_results: dict[str, Any] = Field(default_factory=dict)   # level -> limit
     ignore_rules: dict[str, Any] = Field(default_factory=dict)  # rule id -> reason
     timeout: int = 900
+    # github_check: a check run on the pull request's head commit, accepted only
+    # when the GitHub App with this numeric id wrote it (FEAT-github-check-evidence).
+    name: str | None = None
+    app_id: Any = None
+    accept: list[Any] = Field(default_factory=lambda: ["success"])
+    token_env: str = "GITHUB_TOKEN"
+    # The team's reason for trusting check runs from the GitHub Actions app, which a
+    # pull request's own workflow files can write. Without it, that app is PAC-092.
+    trust_actions_app: str | None = None
 
 
 class EscalationRule(BaseModel):
