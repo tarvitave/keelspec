@@ -1,0 +1,58 @@
+# The pet store: the example the KeelSpec course (keelspec.com/learn/) builds on.
+#
+# `presets: [agents, workflows]` adds the agents, tools, policies, scenarios and
+# workflows types and their checks. Features, rules, constraints and terms are this
+# project's own types. `delivery` is how the factory line treats a change to the code.
+product_dir: product
+output: build/product.generated.json
+presets: [agents, workflows]
+types:
+  - name: features
+    dir: features
+    id_prefix: "FEAT-"
+    required: [id, title, status, risk, acceptance]
+    fields: [title, status, risk, grounding, acceptance]
+    enums:
+      status: [idea, ready, building, shipped]
+      risk: [low, high]
+    references:
+      - field: grounding
+        to: [rules, constraints, terms]
+  - name: rules
+    dir: rules
+    id_prefix: "BR-"
+    required: [id, title, statement]
+    fields: [title, statement]
+  - name: constraints
+    dir: constraints
+    id_prefix: "CON-"
+    required: [id, title, statement]
+    fields: [title, statement]
+  - name: terms
+    dir: terms
+    id_prefix: "TERM-"
+    required: [id, term, definition]
+    fields: [term, definition, see_also]
+    references:
+      - field: see_also
+        to: terms
+
+delivery:
+  risk_factors:
+    risk: {high: 5}
+  tiers:
+    - name: high
+      min_score: 5
+      approvers: [shelter-manager]
+    - name: light
+      min_score: 0
+      ai_approval: true
+  escalate:
+    - name: fees
+      paths: ["petstore/adoptions.py"]
+      reason: adoption fees are money
+  max_diff_lines: 200
+  review_capacity: 3
+  checks:
+    fast: python -m compileall -q petstore
+    full: python -m unittest discover -s tests -q

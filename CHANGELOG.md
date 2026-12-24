@@ -24,6 +24,16 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added
+
+- **A course, at keelspec.com/learn/**: seven lessons on a new example,
+  `examples/pet-store/`, a small pet adoption shelter (Python standard library only)
+  with its specs, an AI adoption helper, two MCP tool servers, policies, a workflow
+  with the shelter manager's approval, eight scenarios and two features ready for the
+  factory line. Each lesson has a replay recorded by running its commands for real
+  (`site/tools/learn_casts.py`), and a narration script for recording a video over it.
+  `tests/test_learn.py` fails when a replay no longer matches what its commands print.
+
 ## [1.4.0] — 2026-12-23
 
 ### Added

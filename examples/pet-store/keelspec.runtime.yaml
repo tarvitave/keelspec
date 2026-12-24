@@ -1,0 +1,11 @@
+# Runtime settings for `keelspec run`, `keelspec serve` and `keelspec eval`. The course
+# never needs them: `keelspec simulate` calls no model. Secrets never live here: the
+# API key is read from the environment variable named by api_key_env.
+router:
+  # KeelSpec has no default endpoint: where prompts and tool data go is your decision.
+  # Point this at any OpenAI-compatible gateway you use.
+  base_url: https://api.fiferouter.com/v1
+  api_key_env: FIFEROUTER_API_KEY
+  timeout_seconds: 60
+telemetry:
+  capture_content: false                    # true writes prompts and tool data to content.jsonl

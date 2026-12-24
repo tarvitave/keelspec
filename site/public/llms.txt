@@ -60,6 +60,7 @@ bundle is stale. Projects register their own in a `9xx` range via plugins.
 - [Home](https://keelspec.com/): the gate, the FastPDLC stations, evidence, and the diagnostic codes
 - [Lifecycle](https://keelspec.com/lifecycle.html): PDLC and SDLC behind one gate
 - [How it compares](https://keelspec.com/compare.html): KeelSpec beside agent platforms, governance tools, guardrails, MCP gateways and frameworks
+- [Learn](https://keelspec.com/learn/): a seven-lesson course on a small pet adoption shelter (examples/pet-store/): specs, an agent with tools and policies, scenarios, a workflow with human approval, and the factory line; each lesson has a replay recorded from real runs
 - [Get started](https://keelspec.com/get-started.html): one business process end to end: agents, MCP tool servers, policies, a workflow, scenarios, inventory, evidence
 - [Playground](https://keelspec.com/playground.html): edit, validate, simulate and run the payments workflow live, with a real model and a human approval step
 - [The factory](https://keelspec.com/factory.html): several features at once, the change review, AI approval of low-risk changes, merge-check in CI, and a one-minute offline demo

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 1: Set up the pet store — Learn KeelSpec</title>
+<meta name="description" content="Install KeelSpec, copy the pet store into a git repository of your own, run the app and its tests, and run the gate for the first time.">
+<link rel="canonical" href="https://keelspec.com/learn/01-setup.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Lesson 1: Set up the pet store — Learn KeelSpec">
+<meta property="og:description" content="Install KeelSpec, copy the pet store into a git repository of your own, run the app and its tests, and run the gate for the first time.">
+<meta property="og:url" content="https://keelspec.com/learn/01-setup.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://keelspec.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23191919'/><path d='M10.5 21.5 L17 28 L29.5 12.5' fill='none' stroke='%23fbcc00' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10.5' cy='21.5' r='3.6' fill='%23fff'/><circle cx='29.5' cy='12.5' r='3.6' fill='%2300b67a'/></svg>">
+<link rel="stylesheet" href="/styles.css?v=f9c77a8a25">
+<link rel="stylesheet" href="/blog.css?v=284af70622">
+
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+    <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span></button>
+    <nav class="nav-links" id="navLinks">
+      <a href="/#how">How it works</a>
+      <a href="/lifecycle.html">Lifecycle</a>
+      <a href="/learn/">Learn</a>
+      <a href="/playground.html">Playground</a>
+      <a href="/factory.html">Factory</a>
+      <a href="/#diagnostics">Diagnostics</a>
+      <a href="/blog/">Blog</a>
+      <a href="/#faq">FAQ</a>
+      <a href="https://github.com/tarvitave/keelspec">GitHub</a>
+      <a class="btn btn-primary nav-cta" href="/#start">Get started</a>
+    </nav>
+  </div>
+</header>
+<main class="section">
+  <div class="wrap prose">
+    <span class="eyebrow"><a href="/learn/">Learn KeelSpec</a> &middot; Lesson 1 of
+7 &middot; about 10 minutes</span>
+<h1>Set up the pet store</h1>
+<p class="lede">Install KeelSpec, copy the pet store into a git repository of your own, run the app and its tests, and run the gate for the first time.</p>
+
+<p>The course builds on one small application: a pet adoption shelter. It has a JSON
+API, a catalogue of six animals, adoptions that charge a fee, and an AI helper that
+answers questions and screens adoption requests. It uses only Python's standard
+library, so nothing in it needs installing except KeelSpec.</p>
+
+<h2>What you need</h2>
+<ul>
+  <li>Python 3.10 or later, and git.</li>
+  <li>For lesson 6, optionally, <a href="https://docs.anthropic.com/en/docs/claude-code">Claude
+    Code</a>, if you want a real coding agent to write the changes. The replay shows the
+    same run without one.</li>
+</ul>
+
+<h2>1. Install KeelSpec</h2>
+<pre><code>python -m venv .venv
+. .venv/bin/activate                 # Windows: .venv\Scripts\activate
+pip install &quot;keelspec[runtime]&quot;      # the core, plus the MCP client lesson 3 uses
+keelspec --help</code></pre>
+
+<h2>2. Copy the pet store into a repository of your own</h2>
+<p>The example lives in the KeelSpec repository. Copy it out, so every change you make
+is yours, and make it a git repository: the factory line in lesson 6 works on
+branches.</p>
+<pre><code>git clone --depth 1 https://github.com/tarvitave/keelspec keelspec-src
+cp -r keelspec-src/examples/pet-store ~/pet-store
+#   Windows: xcopy /E /I keelspec-src\examples\pet-store %USERPROFILE%\pet-store
+cd ~/pet-store
+git init -b main &amp;&amp; git add -A &amp;&amp; git commit -m &quot;the pet store&quot;</code></pre>
+
+<h2>3. Look around</h2>
+<pre><code>product.config.yaml   what a spec is in this project: its types, fields and checks
+product/              the specs: features, rules, terms, an agent, tools, policies,
+                      a workflow and its scenarios
+build/                the compiled bundle, product.generated.json (committed)
+petstore/             the application: catalog.py, adoptions.py, api.py
+shelter_server/       the MCP servers that give the AI helper its tools
+tests/                the application&#x27;s own unit tests
+data/pets.json        the animals</code></pre>
+<p>Start the app and ask it for the pets, in a second terminal:</p>
+<pre><code>python -m petstore                       # http://127.0.0.1:8000/pets
+curl http://127.0.0.1:8000/pets/P-101    # or open it in a browser</code></pre>
+
+<h2>4. Run the tests and the gate</h2>
+<p><code>keelspec validate</code> is the gate. It reads <code>product.config.yaml</code>, every
+spec under <code>product/</code> and the compiled bundle, and exits 1 if anything is wrong.
+That exit code is the whole contract: put it in CI and a broken spec cannot merge.</p>
+<figure class="replay" data-replay>
+<div class="replay-bar"><span>Replay: recorded from real runs</span></div>
+<pre class="replay-screen"><code><span class="r-say"># The shelter&#x27;s own tests: plain unittest, no dependencies.</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">python -m unittest discover -s tests -q</span></span>
+<span class="r-out">----------------------------------------------------------------------
+Ran 9 tests in 1.0s
+
+OK</span>
+<span class="r-say"># The gate. It reads product.config.yaml and every spec under product/.</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec validate</span></span>
+<span class="r-out">
+keelspec: features 4, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 0 error(s), 0 warning(s).</span></code></pre>
+</figure>
+
+<h2>Try it yourself</h2>
+<ol>
+  <li>Add a seventh pet to <code>data/pets.json</code> and run the tests again. One fails:
+    <code>test_lists_pets</code> counts the available pets. Decide whether the test or the
+    data is wrong, and fix it.</li>
+  <li>Run <code>keelspec validate; echo $?</code> and note the exit code. You will break it on
+    purpose in the next lesson.</li>
+</ol>
+
+<details class="narration"><summary>Narration script, for recording a video over the replay</summary><p>This course builds one thing: a small pet adoption shelter, run the way a regulated team would run it. By the end, an AI agent will propose changes to it, and a gate that calls no model will decide which ones a person has to see.</p><p>First, the shelter's own tests. They're plain unittest. Nine pass.</p><p>Now the gate. keelspec validate reads the project's config and every spec under product. Four features, a rule, a constraint, three terms, one agent, two tools, five policies, eight scenarios and a workflow. No errors. That last line, and its exit code, is what CI reads.</p></details>
+<nav class="lesson-nav"><a href="/learn/">&larr; The course</a><a href="/learn/02-specs.html">Lesson 2: Specs are code &rarr;</a></nav>
+<script src="/learn.js?v=f1aabd1916" defer></script>
+    <p style="margin-top:2.6rem"><a class="btn" href="/">Back to the front page</a></p>
+  </div>
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+        <p class="footer-blurb">Product-as-code as a validated graph &mdash; for any project.
+          Typed artifacts in, a compiled bundle out, and a CI gate in between.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#how">How it works</a></li>
+          <li><a href="/lifecycle.html">Lifecycle</a></li>
+          <li><a href="/learn/">Learn: the pet store course</a></li>
+          <li><a href="/get-started.html">Get started: the demo</a></li>
+          <li><a href="/playground.html">Playground: run it live</a></li>
+          <li><a href="/factory.html">The factory: AI approval and batches</a></li>
+          <li><a href="/compare.html">How it compares</a></li>
+          <li><a href="/#diagnostics">Diagnostic codes</a></li>
+          <li><a href="/blog/">Blog</a></li>
+          <li><a href="/newsletters/">Newsletters</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li><a href="/who-we-are.html">Who we are</a></li>
+          <li><a href="/contact.html">Contact us</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec">GitHub</a></li>
+          <li><a href="https://pypi.org/project/keelspec/">PyPI</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="/privacy.html">Privacy policy</a></li>
+          <li><a href="/terms.html">Terms of use</a></li>
+          <li><a href="/sms-opt-in.html">SMS opt-in</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec/blob/main/LICENSE">Apache-2.0</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-base">
+      <span>&copy; <span id="year">2026</span> KeelSpec. This blog is compiled and validated by KeelSpec itself. Built by <a href="https://tarvit.com/keelspec/">Colin Wynd</a>.</span>
+      <span><code style="font-family:var(--mono)">pip install keelspec</code></span>
+    </div>
+  </div>
+</footer>
+<script src="/main.js?v=83d8314a2b" defer></script>
+</body>
+</html>

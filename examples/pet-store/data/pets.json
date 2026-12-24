@@ -1,0 +1,20 @@
+[
+  {"pet_id": "P-101", "name": "Biscuit", "species": "dog", "age_years": 3,
+   "fee_minor": 15000, "currency": "USD", "status": "available",
+   "description": "A friendly beagle who loves long walks and is good with children."},
+  {"pet_id": "P-102", "name": "Mochi", "species": "cat", "age_years": 2,
+   "fee_minor": 9000, "currency": "USD", "status": "available",
+   "description": "A calm indoor cat who likes sunny windowsills."},
+  {"pet_id": "P-103", "name": "Pepper", "species": "rabbit", "age_years": 1,
+   "fee_minor": 6000, "currency": "USD", "status": "available",
+   "description": "A curious rabbit who needs space to run every day."},
+  {"pet_id": "P-104", "name": "Kiwi", "species": "parrot", "age_years": 14,
+   "fee_minor": 65000, "currency": "USD", "status": "available",
+   "description": "A talkative African grey who needs an experienced owner."},
+  {"pet_id": "P-105", "name": "Luna", "species": "cat", "age_years": 11,
+   "fee_minor": 9000, "currency": "USD", "status": "available",
+   "description": "A gentle senior cat who wants a quiet home."},
+  {"pet_id": "P-106", "name": "Rex", "species": "dog", "age_years": 5,
+   "fee_minor": 15000, "currency": "USD", "status": "adopted",
+   "description": "Already adopted; kept here so the catalogue shows a pet that is not available."}
+]

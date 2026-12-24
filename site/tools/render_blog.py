@@ -26,7 +26,7 @@ NAV = """<header class="nav">
     <nav class="nav-links" id="navLinks">
       <a href="/#how">How it works</a>
       <a href="/lifecycle.html">Lifecycle</a>
-      <a href="/get-started.html">Demo</a>
+      <a href="/learn/">Learn</a>
       <a href="/playground.html">Playground</a>
       <a href="/factory.html">Factory</a>
       <a href="/#diagnostics">Diagnostics</a>
@@ -51,6 +51,7 @@ FOOTER = """<footer class="footer">
         <ul>
           <li><a href="/#how">How it works</a></li>
           <li><a href="/lifecycle.html">Lifecycle</a></li>
+          <li><a href="/learn/">Learn: the pet store course</a></li>
           <li><a href="/get-started.html">Get started: the demo</a></li>
           <li><a href="/playground.html">Playground: run it live</a></li>
           <li><a href="/factory.html">The factory: AI approval and batches</a></li>

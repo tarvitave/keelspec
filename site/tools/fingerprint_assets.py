@@ -18,7 +18,7 @@ import pathlib
 import re
 
 PUBLIC = pathlib.Path(__file__).resolve().parent.parent / "public"
-ASSETS = ["styles.css", "blog.css", "main.js"]
+ASSETS = ["styles.css", "blog.css", "main.js", "learn.js"]
 
 
 def digest(path: pathlib.Path) -> str:

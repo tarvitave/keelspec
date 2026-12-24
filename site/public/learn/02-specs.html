@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 2: Specs are code — Learn KeelSpec</title>
+<meta name="description" content="Features, rules and terms as typed files that reference each other; how the gate catches a broken reference and a stale bundle.">
+<link rel="canonical" href="https://keelspec.com/learn/02-specs.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Lesson 2: Specs are code — Learn KeelSpec">
+<meta property="og:description" content="Features, rules and terms as typed files that reference each other; how the gate catches a broken reference and a stale bundle.">
+<meta property="og:url" content="https://keelspec.com/learn/02-specs.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://keelspec.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23191919'/><path d='M10.5 21.5 L17 28 L29.5 12.5' fill='none' stroke='%23fbcc00' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10.5' cy='21.5' r='3.6' fill='%23fff'/><circle cx='29.5' cy='12.5' r='3.6' fill='%2300b67a'/></svg>">
+<link rel="stylesheet" href="/styles.css?v=f9c77a8a25">
+<link rel="stylesheet" href="/blog.css?v=284af70622">
+
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+    <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span></button>
+    <nav class="nav-links" id="navLinks">
+      <a href="/#how">How it works</a>
+      <a href="/lifecycle.html">Lifecycle</a>
+      <a href="/learn/">Learn</a>
+      <a href="/playground.html">Playground</a>
+      <a href="/factory.html">Factory</a>
+      <a href="/#diagnostics">Diagnostics</a>
+      <a href="/blog/">Blog</a>
+      <a href="/#faq">FAQ</a>
+      <a href="https://github.com/tarvitave/keelspec">GitHub</a>
+      <a class="btn btn-primary nav-cta" href="/#start">Get started</a>
+    </nav>
+  </div>
+</header>
+<main class="section">
+  <div class="wrap prose">
+    <span class="eyebrow"><a href="/learn/">Learn KeelSpec</a> &middot; Lesson 2 of
+7 &middot; about 15 minutes</span>
+<h1>Specs are code</h1>
+<p class="lede">Features, rules and terms as typed files that reference each other; how the gate catches a broken reference and a stale bundle.</p>
+
+<p>Each spec is a markdown file with YAML at the top. The YAML is what the gate checks;
+the markdown below it is for people. Open <code>product/features/FEAT-adopt-a-pet.md</code>:</p>
+<pre><code>---
+id: FEAT-adopt-a-pet
+title: Adopt a pet and pay its fee
+status: shipped
+risk: high
+grounding: [BR-one-home-per-pet, CON-fees-in-minor-units, TERM-adoption, TERM-adoption-fee]
+acceptance:
+  - &quot;POST /adoptions with a pet_id, an adopter_name and an adopter_email records ...&quot;
+  - &quot;Adopting a pet that is not available is refused with 400 and changes nothing ...&quot;
+---</code></pre>
+<p><code>product.config.yaml</code> says what a feature is: its required fields, the values
+<code>status</code> and <code>risk</code> may take, and that every <code>grounding</code> id must be a
+real rule, constraint or term. Those are the checks. The ids are how specs point at
+each other, and the gate keeps every pointer honest.</p>
+
+<h2>The bundle</h2>
+<p><code>keelspec build</code> compiles every spec into <code>build/product.generated.json</code>,
+which you commit. Tools, agents and the factory line read the bundle, never the loose
+files, so it must match them. When it does not, the gate says so (PAC-060).</p>
+
+<h2>Break it on purpose</h2>
+<p>Make the two edits the replay makes: point a feature at a term that does not exist,
+then put it back and change a title without rebuilding.</p>
+<figure class="replay" data-replay>
+<div class="replay-bar"><span>Replay: recorded from real runs</span></div>
+<pre class="replay-screen"><code><span class="r-say"># Every reference between specs has to resolve. Break one on purpose:</span>
+<span class="r-say"># edit product/features/FEAT-browse-pets.md: grounding TERM-pet -&gt; TERM-pets</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec validate</span></span>
+<span class="r-out">ERROR PAC-020 product/features/FEAT-browse-pets.md: grounding &#x27;TERM-pets&#x27; does not resolve to a rules, constraints or terms id
+ERROR PAC-060 build/product.generated.json is stale — 1 artifact(s) differ: FEAT-browse-pets — run: keelspec build (and commit it)
+
+keelspec: features 4, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 2 error(s), 0 warning(s).</span>
+<span class="r-exit">exit 1</span>
+<span class="r-say"># Put it back, then change a title without rebuilding the bundle:</span>
+<span class="r-say"># edit product/features/FEAT-search-by-species.md: a new title</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec validate</span></span>
+<span class="r-out">ERROR PAC-060 build/product.generated.json is stale — 1 artifact(s) differ: FEAT-search-by-species — run: keelspec build (and commit it)
+
+keelspec: features 4, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 1 error(s), 0 warning(s).</span>
+<span class="r-exit">exit 1</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec build</span></span>
+<span class="r-out">wrote build/product.generated.json</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec validate</span></span>
+<span class="r-out">
+keelspec: features 4, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 0 error(s), 0 warning(s).</span></code></pre>
+</figure>
+<p>The first run reports two problems: the dangling reference (PAC-020), and a bundle
+that no longer matches the files (PAC-060). Every finding has a stable code; the
+<a href="/#diagnostics">diagnostics list</a> says what each one means. A code never changes
+meaning, so CI scripts and dashboards can rely on it.</p>
+
+<h2>Try it yourself</h2>
+<ol>
+  <li>Set <code>status: done</code> on a feature. Which code do you get, and what does it
+    say the allowed values are?</li>
+  <li>Write <code>product/terms/TERM-foster.md</code> (a pet living with a volunteer until
+    it is adopted), link it from <code>TERM-pet</code>'s <code>see_also</code>, then build and
+    validate.</li>
+  <li>Run <code>git checkout product build</code> to put everything back.</li>
+</ol>
+
+<details class="narration"><summary>Narration script, for recording a video over the replay</summary><p>A spec here is a markdown file with YAML at the top. The YAML is checked; the prose underneath is for people.</p><p>Let's break one. This feature is grounded in the term TERM-pet. Change it to TERM-pets, which doesn't exist, and run the gate. Two errors: PAC-020, a reference that resolves to nothing, and PAC-060, because the compiled bundle no longer matches the files.</p><p>Put it back, and change a feature's title instead. The reference is fine now, but the bundle is stale, so the gate still fails. keelspec build recompiles it, and the gate is green again. Everything downstream reads that bundle, so it can never quietly drift from the specs.</p></details>
+<nav class="lesson-nav"><a href="/learn/01-setup.html">&larr; Lesson 1: Set up the pet store</a><a href="/learn/03-agents.html">Lesson 3: An AI agent, its tools and its policies &rarr;</a></nav>
+<script src="/learn.js?v=f1aabd1916" defer></script>
+    <p style="margin-top:2.6rem"><a class="btn" href="/">Back to the front page</a></p>
+  </div>
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+        <p class="footer-blurb">Product-as-code as a validated graph &mdash; for any project.
+          Typed artifacts in, a compiled bundle out, and a CI gate in between.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#how">How it works</a></li>
+          <li><a href="/lifecycle.html">Lifecycle</a></li>
+          <li><a href="/learn/">Learn: the pet store course</a></li>
+          <li><a href="/get-started.html">Get started: the demo</a></li>
+          <li><a href="/playground.html">Playground: run it live</a></li>
+          <li><a href="/factory.html">The factory: AI approval and batches</a></li>
+          <li><a href="/compare.html">How it compares</a></li>
+          <li><a href="/#diagnostics">Diagnostic codes</a></li>
+          <li><a href="/blog/">Blog</a></li>
+          <li><a href="/newsletters/">Newsletters</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li><a href="/who-we-are.html">Who we are</a></li>
+          <li><a href="/contact.html">Contact us</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec">GitHub</a></li>
+          <li><a href="https://pypi.org/project/keelspec/">PyPI</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="/privacy.html">Privacy policy</a></li>
+          <li><a href="/terms.html">Terms of use</a></li>
+          <li><a href="/sms-opt-in.html">SMS opt-in</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec/blob/main/LICENSE">Apache-2.0</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-base">
+      <span>&copy; <span id="year">2026</span> KeelSpec. This blog is compiled and validated by KeelSpec itself. Built by <a href="https://tarvit.com/keelspec/">Colin Wynd</a>.</span>
+      <span><code style="font-family:var(--mono)">pip install keelspec</code></span>
+    </div>
+  </div>
+</footer>
+<script src="/main.js?v=83d8314a2b" defer></script>
+</body>
+</html>

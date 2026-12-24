@@ -1,0 +1,24 @@
+{
+ "lesson": "05-workflows",
+ "events": [
+  {
+   "say": "Walk the adoption workflow through every scenario that names it."
+  },
+  {
+   "cmd": "keelspec simulate WF-adoption",
+   "code": 0,
+   "out": "PASS  SCN-wf-adoption-approved  (WF-adoption, completed, 7 step(s))\n      note: path: lookup -> screen -> decide:approve -> fee-check:else -> approve-adoption:approved -> record -> done\nPASS  SCN-wf-approval-times-out  (WF-adoption, handed_off, 6 step(s))\n      note: path: lookup -> screen -> decide:approve -> fee-check:else -> approve-adoption:timeout -> escalate\nPASS  SCN-wf-expensive-pet-escalates  (WF-adoption, handed_off, 5 step(s))\n      note: path: lookup -> screen -> decide:approve -> fee-check:then -> escalate\nPASS  SCN-wf-helper-unsure-escalates  (WF-adoption, handed_off, 4 step(s))\n      note: path: lookup -> screen -> decide:escalate -> escalate\nPASS  SCN-wf-manager-rejects  (WF-adoption, completed, 7 step(s))\n      note: path: lookup -> screen -> decide:approve -> fee-check:else -> approve-adoption:rejected -> note-decline -> done\nPASS  SCN-wf-request-declined  (WF-adoption, completed, 5 step(s))\n      note: path: lookup -> screen -> decide:decline -> note-decline -> done\nkeelspec simulate: 6/6 scenario(s) passed (model: keelspec-scripted/1)"
+  },
+  {
+   "say": "Try to skip the manager: send an approved request straight to record."
+  },
+  {
+   "say": "edit product/workflows/WF-adoption.md: decide approve -> record"
+  },
+  {
+   "cmd": "keelspec validate",
+   "code": 1,
+   "out": "ERROR PAC-080 product/workflows/WF-adoption.md: WF-adoption: step 'fee-check' cannot be reached from 'lookup'\nERROR PAC-080 product/workflows/WF-adoption.md: WF-adoption: step 'approve-adoption' cannot be reached from 'lookup'\nERROR PAC-083 product/workflows/WF-adoption.md: WF-adoption: step 'record' calls TOOL-adoptions.record_adoption, and is reachable with no approval: lookup -> screen -> decide -> record\nERROR PAC-089 product/scenarios/SCN-wf-adoption-approved.md: SCN-wf-adoption-approved: expect.path goes decide:approve -> fee-check:else, which is not a route\nERROR PAC-089 product/scenarios/SCN-wf-approval-times-out.md: SCN-wf-approval-times-out: expect.path goes decide:approve -> fee-check:else, which is not a route\nERROR PAC-089 product/scenarios/SCN-wf-expensive-pet-escalates.md: SCN-wf-expensive-pet-escalates: expect.path goes decide:approve -> fee-check:then, which is not a route\nERROR PAC-089 product/scenarios/SCN-wf-manager-rejects.md: SCN-wf-manager-rejects: expect.path goes decide:approve -> fee-check:else, which is not a route\nERROR PAC-060 build/product.generated.json is stale — 1 artifact(s) differ: WF-adoption — run: keelspec build (and commit it)\n\nkeelspec: features 4, rules 1, constraints 1, terms 3, agents 1, tools 2, policies 5, scenarios 8, workflows 1 — 8 error(s), 0 warning(s)."
+  }
+ ]
+}

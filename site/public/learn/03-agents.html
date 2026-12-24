@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 3: An AI agent, its tools and its policies — Learn KeelSpec</title>
+<meta name="description" content="The adoption helper, the two MCP tools it may call, and the policies that decide every call before it runs.">
+<link rel="canonical" href="https://keelspec.com/learn/03-agents.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Lesson 3: An AI agent, its tools and its policies — Learn KeelSpec">
+<meta property="og:description" content="The adoption helper, the two MCP tools it may call, and the policies that decide every call before it runs.">
+<meta property="og:url" content="https://keelspec.com/learn/03-agents.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://keelspec.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23191919'/><path d='M10.5 21.5 L17 28 L29.5 12.5' fill='none' stroke='%23fbcc00' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10.5' cy='21.5' r='3.6' fill='%23fff'/><circle cx='29.5' cy='12.5' r='3.6' fill='%2300b67a'/></svg>">
+<link rel="stylesheet" href="/styles.css?v=f9c77a8a25">
+<link rel="stylesheet" href="/blog.css?v=284af70622">
+
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+    <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span></button>
+    <nav class="nav-links" id="navLinks">
+      <a href="/#how">How it works</a>
+      <a href="/lifecycle.html">Lifecycle</a>
+      <a href="/learn/">Learn</a>
+      <a href="/playground.html">Playground</a>
+      <a href="/factory.html">Factory</a>
+      <a href="/#diagnostics">Diagnostics</a>
+      <a href="/blog/">Blog</a>
+      <a href="/#faq">FAQ</a>
+      <a href="https://github.com/tarvitave/keelspec">GitHub</a>
+      <a class="btn btn-primary nav-cta" href="/#start">Get started</a>
+    </nav>
+  </div>
+</header>
+<main class="section">
+  <div class="wrap prose">
+    <span class="eyebrow"><a href="/learn/">Learn KeelSpec</a> &middot; Lesson 3 of
+7 &middot; about 20 minutes</span>
+<h1>An AI agent, its tools and its policies</h1>
+<p class="lede">The adoption helper, the two MCP tools it may call, and the policies that decide every call before it runs.</p>
+
+<p><code>product/agents/AGENT-adoption-helper.md</code> declares an AI agent: what it is
+for, the tools it may use, the policies that govern it, its budgets and an owner. Its
+instructions are the markdown below the YAML.</p>
+
+<h2>Tools are specs too</h2>
+<p>A tool is an MCP server, and its spec lists every operation with its side effect:
+<code>read</code>, <code>write</code> or <code>money</code>. The pet store has two:</p>
+<ul>
+  <li><code>TOOL-catalog</code>: <code>list_pets</code> and <code>get_pet</code> (read),
+    <code>add_note</code> (write). No personal data.</li>
+  <li><code>TOOL-adoptions</code>: <code>record_adoption</code> and <code>refund_fee</code>, both
+    <code>money</code>. It holds the adopter's name and email, tagged <code>pii</code>.</li>
+</ul>
+<p>Why two? A tool that handles personal data must say which fields are personal, and
+the redaction policy masks them. An operation that tags no fields has its whole result
+masked, because KeelSpec cannot tell what is safe to show. When this example had one
+tool, the helper could not even read the pet list. Keeping personal data in its own
+tool is the fix, and usually the better design.</p>
+
+<h2>Policies</h2>
+<pre><code>POL-allow-reads               allow      every read operation
+POL-allow-notes               allow      TOOL-catalog.add_note
+POL-adoption-needs-approval   approval   TOOL-adoptions.record_adoption, by shelter-manager
+POL-no-refunds                deny       TOOL-adoptions.refund_fee
+POL-adopter-privacy           redact     pii fields in any result</code></pre>
+<p>Anything no policy allows is denied, and no allow can outrank a deny. The policy
+engine runs before every tool call, in code, and a denied call never reaches the
+tool.</p>
+<figure class="replay" data-replay>
+<div class="replay-bar"><span>Replay: recorded from real runs</span></div>
+<pre class="replay-screen"><code><span class="r-say"># May the adoption helper refund a fee? Ask the policy engine.</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec policy explain AGENT-adoption-helper TOOL-adoptions refund_fee &#x27;{&quot;adoption_id&quot;: &quot;A-1&quot;}&#x27;</span></span>
+<span class="r-out">{
+  &quot;agent&quot;: &quot;AGENT-adoption-helper&quot;,
+  &quot;call&quot;: &quot;TOOL-adoptions.refund_fee&quot;,
+  &quot;side_effects&quot;: &quot;money&quot;,
+  &quot;decision&quot;: {
+    &quot;effect&quot;: &quot;deny&quot;,
+    &quot;policy_ids&quot;: [
+      &quot;POL-no-refunds&quot;
+    ],
+    &quot;reason&quot;: &quot;denied by POL-no-refunds&quot;,
+    &quot;redact_classes&quot;: [],
+    &quot;approvers&quot;: []
+  },
+...</span>
+<span class="r-say"># And record an adoption?</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec policy explain AGENT-adoption-helper TOOL-adoptions record_adoption &#x27;{&quot;pet_id&quot;: &quot;P-101&quot;, &quot;adopter_name&quot;: &quot;Sam Lee&quot;, &quot;adopter_email&quot;: &quot;sam@example.com&quot;}&#x27;</span></span>
+<span class="r-out">{
+  &quot;agent&quot;: &quot;AGENT-adoption-helper&quot;,
+  &quot;call&quot;: &quot;TOOL-adoptions.record_adoption&quot;,
+  &quot;side_effects&quot;: &quot;money&quot;,
+  &quot;decision&quot;: {
+    &quot;effect&quot;: &quot;require_approval&quot;,
+    &quot;policy_ids&quot;: [
+      &quot;POL-adoption-needs-approval&quot;
+    ],
+    &quot;reason&quot;: &quot;TOOL-adoptions.record_adoption needs approval by shelter-manager&quot;,
+    &quot;redact_classes&quot;: [
+      &quot;pii&quot;
+    ],
+    &quot;approvers&quot;: [
+...</span>
+<span class="r-say"># Start both MCP servers and compare them with their TOOL- specs:</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec tools check</span></span>
+<span class="r-out">keelspec tools: 2 server(s) checked, 0 PAC-073 finding(s), 0 unreachable</span>
+<span class="r-cmd"><span class="r-prompt">pet-store $</span> <span class="r-text">keelspec inventory</span></span>
+<span class="r-out"># Agent inventory
+
+Derived by `keelspec inventory` from the agent, tool, policy, scenario and workflow artifacts. Regenerate it; do not edit it.
+
+| id | owner | criticality | status | strongest_side_effect | money_operations | approvers | data_classes | simulation | workflows |
+|---|---|---|---|---|---|---|---|---|---|
+| AGENT-adoption-helper | shelter-manager | medium | building | money | TOOL-adoptions.record_adoption (approval), TOOL-adoptions.refund_fee (deny) | shelter-manager | public, pii, financial | not simulated | WF-adoption |
+...</span></code></pre>
+</figure>
+<p><code>keelspec tools check</code> starts both servers in <code>shelter_server/</code> and checks
+that each one offers exactly the operations its spec declares (PAC-073). A server that
+grows an undeclared operation fails the check. <code>keelspec inventory</code> is the register
+a risk team asks for: every agent, its owner, its money operations and what guards
+them.</p>
+
+<h2>Try it yourself</h2>
+<ol>
+  <li>Ask the policy engine about <code>TOOL-catalog add_note</code> with
+    <code>'{"pet_id": "P-101", "text": "hi"}'</code>. Which policy allows it?</li>
+  <li>Add an operation to <code>shelter_server/server.py</code> without adding it to
+    <code>TOOL-catalog.md</code>, and run <code>keelspec tools check</code>.</li>
+</ol>
+
+<details class="narration"><summary>Narration script, for recording a video over the replay</summary><p>The adoption helper is an AI agent, declared in a spec. Before it calls any tool, KeelSpec's policy engine decides whether it may. Let's ask it directly.</p><p>May the helper refund a fee? Deny, by POL-no-refunds. Not because the server refuses: the server would happily do it. The guarantee lives in the spec.</p><p>May it record an adoption? Require approval, by the shelter manager. And personal data in the result is masked.</p><p>tools check starts the two real MCP servers and compares what they offer with what their specs declare. And the inventory is the register an auditor asks for: owner, risk, every operation that moves money, and what guards it.</p></details>
+<nav class="lesson-nav"><a href="/learn/02-specs.html">&larr; Lesson 2: Specs are code</a><a href="/learn/04-scenarios.html">Lesson 4: Scenarios: prove the policies hold &rarr;</a></nav>
+<script src="/learn.js?v=f1aabd1916" defer></script>
+    <p style="margin-top:2.6rem"><a class="btn" href="/">Back to the front page</a></p>
+  </div>
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+        <p class="footer-blurb">Product-as-code as a validated graph &mdash; for any project.
+          Typed artifacts in, a compiled bundle out, and a CI gate in between.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#how">How it works</a></li>
+          <li><a href="/lifecycle.html">Lifecycle</a></li>
+          <li><a href="/learn/">Learn: the pet store course</a></li>
+          <li><a href="/get-started.html">Get started: the demo</a></li>
+          <li><a href="/playground.html">Playground: run it live</a></li>
+          <li><a href="/factory.html">The factory: AI approval and batches</a></li>
+          <li><a href="/compare.html">How it compares</a></li>
+          <li><a href="/#diagnostics">Diagnostic codes</a></li>
+          <li><a href="/blog/">Blog</a></li>
+          <li><a href="/newsletters/">Newsletters</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li><a href="/who-we-are.html">Who we are</a></li>
+          <li><a href="/contact.html">Contact us</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec">GitHub</a></li>
+          <li><a href="https://pypi.org/project/keelspec/">PyPI</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="/privacy.html">Privacy policy</a></li>
+          <li><a href="/terms.html">Terms of use</a></li>
+          <li><a href="/sms-opt-in.html">SMS opt-in</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec/blob/main/LICENSE">Apache-2.0</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-base">
+      <span>&copy; <span id="year">2026</span> KeelSpec. This blog is compiled and validated by KeelSpec itself. Built by <a href="https://tarvit.com/keelspec/">Colin Wynd</a>.</span>
+      <span><code style="font-family:var(--mono)">pip install keelspec</code></span>
+    </div>
+  </div>
+</footer>
+<script src="/main.js?v=83d8314a2b" defer></script>
+</body>
+</html>
