@@ -220,6 +220,19 @@ def _build_parser() -> argparse.ArgumentParser:
     srv.add_argument("--runtime-config", default="keelspec.runtime.yaml",
                      help="router and telemetry settings (default: keelspec.runtime.yaml)")
 
+    gw = sub.add_parser("gateway", help="an MCP server that puts one agent's policies in "
+                                        "front of its tools, for an agent built in any "
+                                        "framework (needs keelspec[runtime])")
+    gw.add_argument("agent", help="the AGENT- whose policies apply, fixed for the process")
+    gw.add_argument("--http", action="store_true",
+                    help="serve streamable HTTP at /mcp instead of stdio")
+    gw.add_argument("--host", default="127.0.0.1", help="with --http (default: 127.0.0.1)")
+    gw.add_argument("--port", type=int, default=8090, help="with --http (default: 8090)")
+    gw.add_argument("--approval-ttl", type=int, default=3600, metavar="SECONDS",
+                    help="how long an approval stays usable (default: 3600)")
+    gw.add_argument("--any-status", action="store_true",
+                    help="serve an agent that is not status: deployed (demos only)")
+
     apr = sub.add_parser("approvals", help="list, show and sign approval requests")
     apr.add_argument("action", choices=["list", "show", "approve", "reject"])
     apr.add_argument("run_id", nargs="?", default=None)
@@ -532,6 +545,68 @@ def _serve(args, config, registry) -> int:
     return 0
 
 
+def _gateway(args, config, registry) -> int:
+    import os
+
+    from .runtime.bundle import BundleRefused, load_bundle
+    try:
+        bundle, provenance = load_bundle(config, args.root, args.config, registry)
+    except BundleRefused as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    agent = next((a for a in bundle.get("agents", []) if a.get("id") == args.agent), None)
+    if agent is None:
+        print(f"no agent {args.agent} in the bundle", file=sys.stderr)
+        return 2
+    if agent.get("status") != "deployed" and not args.any_status:
+        print(f"{args.agent} is {agent.get('status') or 'not deployed'}; only deployed "
+              "agents are served (--any-status serves it anyway, for a demo)", file=sys.stderr)
+        return 1
+    try:
+        import anyio
+
+        from .runtime import gateway as G
+        from .runtime.mcp_client import MCPExecutor
+    except ImportError:
+        print("the gateway needs the runtime extra:\n\n    pip install 'keelspec[runtime]'",
+              file=sys.stderr)
+        return 2
+    token = os.environ.get("KEELSPEC_GATEWAY_TOKEN") or None
+    try:
+        if args.http:
+            G.check_tokens(args.host, token, os.environ.get("KEELSPEC_APPROVER_TOKEN") or None)
+        gw = G.Gateway(args.root, bundle, provenance, args.agent, MCPExecutor(args.root),
+                       key=G.load_key(args.root), ttl=args.approval_ttl)
+    except (G.GatewayRefused, OSError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    try:
+        gw.open()                                   # a drifted server refuses (PAC-073)
+    except Exception as exc:
+        print(str(exc), file=sys.stderr)
+        gw.close()
+        return 1
+    if G.key_file_exposed(args.root):
+        print("── .keelspec/gateway.key is not ignored by git: add it to .gitignore, or set "
+              "KEELSPEC_GATEWAY_KEY", file=sys.stderr)
+    names = ", ".join(sorted(gw.ap.tools))
+    print(f"── gateway for {args.agent} in front of {names} (bundle "
+          f"{provenance.get('bundle_sha256', '')[:12]}, session {gw.run_id})", file=sys.stderr)
+    try:
+        if args.http:
+            import uvicorn
+            print(f"── streamable HTTP on http://{args.host}:{args.port}/mcp", file=sys.stderr)
+            uvicorn.run(G.http_app(gw, host=args.host, token=token), host=args.host,
+                        port=args.port, log_level="warning")
+        else:
+            anyio.run(G.serve_stdio, gw)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        gw.close()
+    return 0
+
+
 def _tool_records(args, config) -> dict[str, dict] | None:
     if "agents" not in config.presets:
         print("product.config.yaml does not enable `presets: [agents]`; there are no "
@@ -780,8 +855,10 @@ def _approvals(args) -> int:
     except (KeyError, ValueError) as exc:
         print(str(exc).strip("'\""), file=sys.stderr)
         return 1
+    then = ("the client's next identical call runs it, once"
+            if args.run_id.startswith("gateway-") else f"keelspec run --resume {args.run_id}")
     print(f"{req['status']} {req['tool_id']}.{req['operation']} at step {req['step']} as "
-          f"{req['approved_by']}; now: keelspec run --resume {args.run_id}")
+          f"{req['approved_by']}; now: {then}")
     return 0
 
 
@@ -1245,6 +1322,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "tools":
         return _tools(args, config)
+
+    if args.cmd == "gateway":
+        return _gateway(args, config, registry)
 
     if args.cmd == "serve":
         return _with_telemetry(_serve, args, config, registry)

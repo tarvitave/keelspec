@@ -12,6 +12,9 @@ of the process.
 
 The tool names must stay equal to the artifact's operations (PAC-073);
 test_shelter_server.py checks that for both.
+
+``CALLS`` lists every operation the servers were asked to run, in order, so a test
+can show what reached them and what a policy stopped before it got here.
 """
 from __future__ import annotations
 
@@ -34,6 +37,7 @@ _pets = catalog.load()
 _adoptions = Adoptions(_pets)
 _notes: dict[str, list[dict]] = {}
 _ids = itertools.count(1)
+CALLS: list[str] = []
 
 
 def _pet(pet_id: str) -> dict:
@@ -49,6 +53,7 @@ def list_pets() -> list[dict]:
 
     Side effects: read.
     """
+    CALLS.append("list_pets")
     return catalog.list_pets(_pets)
 
 
@@ -58,6 +63,7 @@ def get_pet(pet_id: str) -> dict:
 
     Side effects: read.
     """
+    CALLS.append("get_pet")
     return {**_pet(pet_id), "notes": _notes.get(pet_id, [])}
 
 
@@ -67,6 +73,7 @@ def add_note(pet_id: str, text: str) -> dict:
 
     Side effects: write.
     """
+    CALLS.append("add_note")
     _pet(pet_id)
     note = {"id": f"N-{next(_ids)}", "text": text}
     _notes.setdefault(pet_id, []).append(note)
@@ -79,6 +86,7 @@ def record_adoption(pet_id: str, adopter_name: str, adopter_email: str) -> dict:
 
     Side effects: money.
     """
+    CALLS.append("record_adoption")
     try:
         return _adoptions.adopt(pet_id, adopter_name, adopter_email)
     except AdoptionError as exc:
@@ -91,6 +99,7 @@ def refund_fee(adoption_id: str) -> dict:
 
     Side effects: money.
     """
+    CALLS.append("refund_fee")
     record = _adoptions.records.get(adoption_id)
     if record is None:
         raise ToolError(f"no adoption {adoption_id}")

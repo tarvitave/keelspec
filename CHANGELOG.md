@@ -26,6 +26,23 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ### Added
 
+- **`keelspec gateway AGENT-x`: KeelSpec policies for an agent built anywhere.** An
+  MCP server (stdio, or streamable HTTP with `--http`) that offers exactly the
+  agent's declared operations and decides every call with the same engine as
+  `keelspec run`. A denied call never reaches a tool server. A call that needs
+  approval returns `awaiting_approval` with a request id, waits in
+  `.keelspec/approvals/gateway-<agent>.json` for `keelspec approvals` or
+  `keelspec ui`, and then runs once for the same arguments, within
+  `--approval-ttl` (an hour). The request stores a keyed digest, not the arguments.
+  An approved call that times out is not retried and is recorded as unknown.
+  Results are redacted and size-limited as in `keelspec run`; each session writes a
+  content-free run record before any call runs, and refuses a call it cannot record
+  or decide. It refuses to start on a stale bundle (PAC-079) or a drifted server
+  (PAC-073). Over HTTP beyond loopback it needs `KEELSPEC_GATEWAY_TOKEN`, which must
+  differ from the approver token. `examples/pet-store/front_desk.py` is an agent
+  in plain Python that uses it. See `docs/gateway.md`.
+- **Approval files are locked and written atomically**, so a gateway and a person
+  signing cannot lose each other's change.
 - **A course, at keelspec.com/learn/**: seven lessons on a new example,
   `examples/pet-store/`, a small pet adoption shelter (Python standard library only)
   with its specs, an AI adoption helper, two MCP tool servers, policies, a workflow

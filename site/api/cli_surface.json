@@ -34,6 +34,16 @@
       ],
       "help": "emit a content-addressed record of what was checked, when, and on what"
     },
+    "gateway": {
+      "flags": [
+        "--any-status",
+        "--approval-ttl",
+        "--host",
+        "--http",
+        "--port"
+      ],
+      "help": "an MCP server that puts one agent's policies in front of its tools, for an agent built in any framework (needs keelspec[runtime])"
+    },
     "intake": {
       "flags": [
         "--apply",
