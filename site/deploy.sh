@@ -30,6 +30,8 @@ rsync -az --delete \
   --exclude '.env' \
   --exclude '.git' \
   --exclude '__pycache__' \
+  --exclude '/public/newsletters/' \
+  --exclude '/public/sitemap-newsletters.xml' \
   ./public ./api ./Caddyfile ./docker-compose.yml ./.env.example \
   "${HOST}:${REMOTE_DIR}/"
 

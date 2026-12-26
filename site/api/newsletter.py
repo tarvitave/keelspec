@@ -24,7 +24,7 @@ import httpx
 
 from store import active_subscribers, cursor, now
 
-MODEL = "claude-opus-5"
+MODEL = os.getenv("NEWSLETTER_MODEL", "claude-opus-5-5")
 FROM_EMAIL = os.getenv("NEWSLETTER_FROM", "marketing@keelspec.com")
 POSTMARK_TOKEN = os.getenv("POSTMARK_TOKEN", "")
 AUTOSEND = os.getenv("NEWSLETTER_AUTOSEND", "off").lower() == "on"
@@ -161,7 +161,12 @@ subject: under 60 characters, specific, no colon-prefixed labels.
 body: the newsletter in plain markdown, 250-400 words."""
 
     client = _client()
-    response = client.messages.create(
+    # Server-side fallback: if a safety classifier declines, the API re-runs the
+    # request on a fallback model in the same call. A final stop_reason of "refusal"
+    # still means the whole chain declined, and is handled below.
+    response = client.beta.messages.create(
+        betas=["server-side-fallback-2026-07-01"],
+        extra_body={"fallbacks": "default"},
         model=MODEL,
         max_tokens=16000,
         system=SYSTEM,
@@ -430,17 +435,37 @@ def archive(issue_id: int | None = None) -> None:
                 issues = [one] + list(issues)
 
     for issue in issues:
-        when = datetime.fromtimestamp(issue["created"], timezone.utc).strftime("%d %B %Y")
+        stamp = datetime.fromtimestamp(issue["created"], timezone.utc)
+        when = stamp.strftime("%d %B %Y").lstrip("0")
+        path = f"/newsletters/{issue['slug']}.html"
+        summary = _summary(issue)
+        words = len(re.sub(r"<[^>]+>", " ", issue["body_html"] or "").split())
+        ld = json.dumps({
+            "@context": "https://schema.org", "@type": "BlogPosting",
+            "headline": issue["subject"], "description": summary,
+            "datePublished": stamp.strftime("%Y-%m-%d"),
+            "author": {"@type": "Organization", "name": "KeelSpec"},
+            "url": f"{SITE}{path}",
+        }).replace("</", "<\\/")
+        # The same markup as a blog post (render_blog.py), so an issue reads as one.
         (out / f"{issue['slug']}.html").write_text(_page(
             f"{issue['subject']} — KeelSpec newsletter",
-            f"""<main class="section"><div class="wrap prose">
-  <a class="back-link" href="/newsletters/">&larr; All issues</a>
-  <span class="eyebrow">Newsletter</span>
-  <h1>{html.escape(issue['subject'])}</h1>
-  <p class="updated">{when}</p>
-  <div class="post-body">{issue['body_html']}</div>
-  <p style="margin-top:2.6rem"><a class="btn btn-primary" href="/#start">Get started with KeelSpec</a></p>
-</div></main>"""), encoding="utf-8", newline="\n")
+            f"""<main>
+<article class="section post">
+  <div class="wrap post-wrap">
+    <a class="back-link" href="/newsletters/">&larr; All issues</a>
+    <span class="badge" style="background:#191919;color:#fbcc00">newsletter</span>
+    <h1>{html.escape(issue['subject'])}</h1>
+    <div class="post-meta">{when} &middot; {max(1, round(words / 220))} min read &middot; KeelSpec</div>
+    <div class="post-body">
+      {issue['body_html']}
+    </div>
+    <p style="margin-top:2.6rem"><a class="btn btn-primary" href="/#start">Get started with KeelSpec</a></p>
+  </div>
+</article>
+</main>""", description=summary, path=path,
+            extra_head=f'<script type="application/ld+json">{ld}</script>'),
+            encoding="utf-8", newline="\n")
 
     rows = "".join(
         f"""<a class="issue" href="/newsletters/{html.escape(i['slug'])}.html">
@@ -461,33 +486,77 @@ def archive(issue_id: int | None = None) -> None:
       if we sent it, it is here.</p>
   </div>
   <div class="issue-list">{rows}</div>
-</div></main>"""), encoding="utf-8", newline="\n")
+</div></main>""", description="Every KeelSpec newsletter issue, archived: short notes on "
+              "product-as-code and governed agents, twice a week.", path="/newsletters/"),
+        encoding="utf-8", newline="\n")
+    _write_sitemap([i for i in issues if i["status"] == "sent"])
 
 
-def _page(title: str, body: str) -> str:
-    """Import lazily so the API container does not need the site tooling on the path."""
-    favicon = ("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>"
-               "<rect width='100' height='100' rx='18' fill='%23191919'/><text x='50' y='72' "
-               "font-family='Arial Narrow,Impact,sans-serif' font-size='62' font-weight='900' "
-               "fill='%23fbcc00' text-anchor='middle'>F</text></svg>")
+def _write_sitemap(issues) -> None:
+    """sitemap-newsletters.xml, named in robots.txt: the main sitemap is built from
+    the repository and cannot list issues the server writes."""
+    urls = [f"  <url><loc>{SITE}/newsletters/</loc></url>"] + [
+        f"  <url><loc>{SITE}/newsletters/{html.escape(i['slug'])}.html</loc>"
+        f"<lastmod>{datetime.fromtimestamp(i['created'], timezone.utc):%Y-%m-%d}</lastmod></url>"
+        for i in issues]
+    (PUBLIC / "sitemap-newsletters.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(urls) + "\n</urlset>\n", encoding="utf-8", newline="\n")
+
+
+def _summary(issue) -> str:
+    """A meta description from an issue's first paragraph, at most 160 characters."""
+    text = re.sub(r"<[^>]+>", " ", issue["body_html"] or "")
+    text = " ".join(html.unescape(text).split())
+    return text if len(text) <= 160 else text[:157].rsplit(" ", 1)[0] + "..."
+
+
+# The site's header, footer, favicon and signup block, written by
+# site/tools/render_blog.py so archive pages match the rest of the site (a test fails
+# when the copy drifts).
+_CHROME_PATH = pathlib.Path(__file__).with_name("site_chrome.json")
+
+
+def _chrome() -> dict:
+    try:
+        return json.loads(_CHROME_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"nav": '<header class="nav"><div class="wrap nav-inner"><a class="logo" '
+                       'href="/">KeelSpec</a></div></header>',
+                "footer": "", "favicon": "", "subscribe": ""}
+
+
+def _page(title: str, body: str, *, description: str, path: str, extra_head: str = "") -> str:
+    c = _chrome()
+    t, d = html.escape(title), html.escape(description)
     return f"""<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)}</title>
-<link rel="icon" href="{favicon}">
-<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/blog.css">
-</head><body>
-<header class="nav"><div class="wrap nav-inner">
-  <a class="logo" href="/"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
-  <nav class="nav-links">
-    <a href="/#how">How it works</a><a href="/blog/">Blog</a>
-    <a href="/newsletters/">Newsletters</a>
-    <a href="https://github.com/tarvitave/keelspec">GitHub</a>
-  </nav>
-</div></header>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{t}</title>
+<meta name="description" content="{d}">
+<link rel="canonical" href="{SITE}{path}">
+<meta property="og:type" content="article">
+<meta property="og:title" content="{t}">
+<meta property="og:description" content="{d}">
+<meta property="og:url" content="{SITE}{path}">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="{SITE}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="{c['favicon']}">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/blog.css">
+{extra_head}
+</head>
+<body>
+{c['nav']}
 {body}
-<footer class="footer"><div class="wrap"><div class="footer-base" style="border:0;margin:0">
-  <span>&copy; 2026 KeelSpec</span>
-  <span><a href="/privacy.html">Privacy</a> &middot; <a href="/terms.html">Terms</a></span>
-</div></div></footer>
-</body></html>"""
+{c['subscribe']}
+{c['footer']}
+<script src="/main.js" defer></script>
+</body>
+</html>
+"""

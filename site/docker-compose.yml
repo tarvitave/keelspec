@@ -53,6 +53,9 @@ services:
       NEWSLETTER_FROM: ${NEWSLETTER_FROM:-marketing@keelspec.com}
       NEWSLETTER_AUTOSEND: ${NEWSLETTER_AUTOSEND:-off}
       NEWSLETTER_MAX_RECIPIENTS: ${NEWSLETTER_MAX_RECIPIENTS:-2000}
+      NEWSLETTER_MODEL: ${NEWSLETTER_MODEL:-claude-opus-5-5}
+      # contact form: new messages are emailed here (kept in .env, never on the site)
+      CONTACT_ALERT_TO: ${CONTACT_ALERT_TO:-}
       # seo
       SEO_AUTOFIX: ${SEO_AUTOFIX:-on}
       PUBLIC_DIR: /srv/public

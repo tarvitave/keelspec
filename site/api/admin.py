@@ -96,6 +96,7 @@ def shell(title: str, body: str, tab: str = "") -> HTMLResponse:
     <a href="/admin/newsletters"{cls('news')}>Newsletters</a>
     <a href="/admin/seo"{cls('seo')}>SEO</a>
     <a href="/admin/subscribers"{cls('subs')}>Subscribers</a>
+    <a href="/admin/messages"{cls('msgs')}>Messages</a>
     <a href="/admin/logout">Sign out</a>
   </nav>
 </div></div>
@@ -208,7 +209,8 @@ def dashboard(admin: str = Depends(current_admin)):
     <p style="margin-top:1.1rem"><strong>SEO audit:</strong><br>
       {f'{report["pages"]} pages, {report["issues"]} issues, {report["fixed"]} auto-fixed' if report else 'not run yet'}<br>
       <span class="muted" style="font-size:.86rem">{when(report["created"]) if report else ""}</span></p>
-    <p style="margin-top:1.1rem"><strong>Unread contact messages:</strong> {msgs}</p>
+    <p style="margin-top:1.1rem"><strong>Unread contact messages:</strong>
+      <a href="/admin/messages">{msgs}</a></p>
   </div>
 </div>
 
@@ -445,8 +447,6 @@ def subscribers(admin: str = Depends(current_admin)):
             "SELECT l.email, l.source, l.created,"
             " (SELECT 1 FROM unsubscribes u WHERE u.email = l.email) gone"
             " FROM leads l ORDER BY l.created DESC LIMIT 500").fetchall()
-        msgs = conn.execute(
-            "SELECT * FROM contact_messages ORDER BY created DESC LIMIT 50").fetchall()
 
     def status_pill(gone) -> str:
         return ('<span class="pill off">unsubscribed</span>' if gone
@@ -458,13 +458,6 @@ def subscribers(admin: str = Depends(current_admin)):
         f'<td style="text-align:right">{status_pill(r["gone"])}</td></tr>'
         for r in rows) or '<tr><td colspan="4" class="muted">Nobody yet.</td></tr>'
 
-    msg_rows = "".join(f"""<tr>
-      <td><strong>{html.escape(m["name"])}</strong><br>
-        <span class="muted" style="font-size:.84rem">{html.escape(m["email"])} · {when(m["created"])}</span></td>
-      <td><code>{html.escape(m["subject"])}</code></td>
-      <td>{html.escape(m["message"][:280])}</td></tr>""" for m in msgs) or \
-        '<tr><td colspan="3" class="muted">No messages.</td></tr>'
-
     body = f"""
 <h1 style="font-size:2.4rem">Subscribers</h1>
 <div class="card" style="margin-top:1.2rem">
@@ -473,9 +466,57 @@ def subscribers(admin: str = Depends(current_admin)):
 <div class="card"><h2>List</h2><table style="margin-top:.9rem">
   <tr><th>Email</th><th>Source</th><th>Joined</th><th style="text-align:right">Status</th></tr>
   {sub_rows}</table></div>
-<div class="card"><h2>Contact messages</h2><table style="margin-top:.9rem">
-  <tr><th>From</th><th>Subject</th><th>Message</th></tr>{msg_rows}</table></div>"""
+<p class="muted">Contact messages are under <a href="/admin/messages">Messages</a>.</p>"""
     return shell("Subscribers", body, "subs")
+
+
+# ── contact messages ─────────────────────────────────────────────────────────
+@router.get("/admin/messages", response_class=HTMLResponse)
+def messages(show: str = "open", admin: str = Depends(current_admin)):
+    show = "all" if show == "all" else "open"
+    with cursor() as conn:
+        where = "" if show == "all" else "WHERE handled = 0"
+        rows = conn.execute(
+            f"SELECT * FROM contact_messages {where} ORDER BY created DESC LIMIT 200").fetchall()
+        open_count = conn.execute(
+            "SELECT COUNT(*) c FROM contact_messages WHERE handled = 0").fetchone()["c"]
+
+    def card(m) -> str:
+        subject = html.escape(m["subject"] or "general")
+        reply = (f'mailto:{html.escape(m["email"])}?subject='
+                 f'{html.escape("Re: your message to KeelSpec")}')
+        action, label = (("unhandled", "Reopen") if m["handled"] else ("handled", "Mark handled"))
+        state = '<span class="pill on">handled</span>' if m["handled"] else \
+            '<span class="pill off">open</span>'
+        return f"""<div class="card">
+  <p><strong>{html.escape(m["name"])}</strong> &lt;{html.escape(m["email"])}&gt; {state}<br>
+    <span class="muted" style="font-size:.86rem"><code>{subject}</code> · {when(m["created"])}</span></p>
+  <p style="white-space:pre-wrap;margin-top:.8rem">{html.escape(m["message"])}</p>
+  <form method="post" action="/admin/messages/{m["id"]}/{action}" style="margin-top:.9rem;display:flex;gap:.6rem">
+    <a class="btn" href="{reply}">Reply by email</a>
+    <button class="btn" type="submit">{label}</button>
+  </form>
+</div>"""
+
+    cards = "".join(card(m) for m in rows) or \
+        '<div class="card"><p class="muted">Nothing here.</p></div>'
+    other = ('<a href="/admin/messages">Show open only</a>' if show == "all"
+             else '<a href="/admin/messages?show=all">Show all, including handled</a>')
+    body = f"""
+<h1 style="font-size:2.4rem">Messages</h1>
+<p class="muted" style="margin-top:.6rem">{open_count} open · {other}</p>
+{cards}"""
+    return shell("Messages", body, "msgs")
+
+
+@router.post("/admin/messages/{msg_id}/{action}")
+def mark_message(msg_id: int, action: str, admin: str = Depends(current_admin)):
+    if action not in ("handled", "unhandled"):
+        return RedirectResponse("/admin/messages", 303)
+    with cursor() as conn:
+        conn.execute("UPDATE contact_messages SET handled = ? WHERE id = ?",
+                     (1 if action == "handled" else 0, msg_id))
+    return RedirectResponse("/admin/messages", 303)
 
 
 @router.get("/admin/subscribers/export")

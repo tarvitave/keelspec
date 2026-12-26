@@ -40,7 +40,8 @@ def prose(title: str, body: str, updated: bool = True) -> str:
 # ── terms of use ─────────────────────────────────────────────────────────────
 PAGES["terms.html"] = (
     "Terms of Use — KeelSpec",
-    "The terms governing use of keelspec.com and the KeelSpec software.",
+    "The terms that govern use of the keelspec.com website and the open-source KeelSpec "
+    "software, including the playground.",
     prose("Terms", """
 <span class="eyebrow">Legal</span>
 <h1>Terms of use</h1>
@@ -321,23 +322,42 @@ PAGES["compare.html"] = (
 
 PAGES["playground.html"] = (
     "Playground: run KeelSpec live — KeelSpec",
-    "Edit the policies, agent and workflow of a governed payments process, validate and "
-    "simulate them, then run it against real MCP tool servers and a real model, and decide "
-    "the approval yourself.",
+    "Edit a governed payments process, validate and simulate it, then run it against real "
+    "MCP tool servers and a real model, and decide the approval yourself.",
     PLAYGROUND_BODY)
 HEADS["playground.html"] = playground_head()
 
 
 PAGES["factory.html"] = (
     "The factory: AI approval for low-risk changes — KeelSpec",
-    "Run a backlog of features down the governed line at once, review each change "
-    "against escalation rules, let an AI approver sign off only what is provably low "
-    "risk, and let CI merge after keelspec merge-check. With a one-minute offline demo.",
+    "Run a backlog down the governed line: each change is checked against escalation "
+    "rules, an AI approver signs off only low-risk ones, and CI merges.",
     prose("The factory", FACTORY_BODY, updated=False))
 
 
 for _name, (_title, _desc, _body) in learn_page.pages().items():
     PAGES[_name] = (_title, _desc, prose(_title, _body, updated=False))
+
+
+def _course_ld() -> str:
+    """schema.org Course data for the course index, so search engines can show it as a
+    course with its lessons."""
+    import json
+    lessons = [{"@type": "CreativeWork", "position": i + 1, "name": lesson["title"],
+                "url": f"https://keelspec.com/learn/{lesson['slug']}.html"}
+               for i, lesson in enumerate(learn_page.LESSONS)]
+    data = {"@context": "https://schema.org", "@type": "Course",
+            "name": "Learn KeelSpec: build a governed pet store",
+            "description": PAGES["learn/index.html"][1],
+            "url": "https://keelspec.com/learn/",
+            "provider": {"@type": "Organization", "name": "KeelSpec",
+                         "url": "https://keelspec.com/"},
+            "isAccessibleForFree": True, "inLanguage": "en",
+            "hasPart": lessons}
+    return f'<script type="application/ld+json">{json.dumps(data)}</script>'
+
+
+HEADS["learn/index.html"] = _course_ld()
 
 
 def main() -> int:

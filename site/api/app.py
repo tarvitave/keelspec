@@ -26,6 +26,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, Field
 
 import newsletter as nl
+import notify
 import seo as seo_mod
 import store
 from admin import router as admin_router
@@ -202,6 +203,8 @@ def contact(body: Contact, request: Request) -> JSONResponse:
             (body.name.strip()[:200], email, body.subject.strip()[:120],
              body.message.strip()[:8000], store.now()),
         )
+    notify.contact_alert(body.name.strip()[:200], email, body.subject.strip()[:120],
+                         body.message.strip()[:8000])
     return JSONResponse({"ok": True})
 
 

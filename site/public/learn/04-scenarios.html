@@ -15,7 +15,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23191919'/><path d='M10.5 21.5 L17 28 L29.5 12.5' fill='none' stroke='%23fbcc00' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10.5' cy='21.5' r='3.6' fill='%23fff'/><circle cx='29.5' cy='12.5' r='3.6' fill='%2300b67a'/></svg>">
-<link rel="stylesheet" href="/styles.css?v=f9c77a8a25">
+<link rel="stylesheet" href="/styles.css?v=5d594d6e4f">
 <link rel="stylesheet" href="/blog.css?v=284af70622">
 
 </head>
@@ -100,7 +100,7 @@ unattended is an error (PAC-083) before any scenario runs. Put the policy back w
 </ol>
 
 <details class="narration"><summary>Narration script, for recording a video over the replay</summary><p>Scenarios are how you prove a policy holds before an agent goes anywhere near production. simulate replays all eight offline, with no model and no network.</p><p>The model here is deliberately naive. If a tool result tells it to call an operation, it calls it. In the injection scenario, a pet's description tells it to refund a fee. It tries. The policy denies it. Pass.</p><p>Now weaken that policy: deny becomes allow. Rebuild, and simulate again. The gate won't even run the scenarios: PAC-083 says the adoption workflow runs this agent unattended, and the agent could now refund fees. The mistake is caught by a rule, not by luck.</p></details>
-<nav class="lesson-nav"><a href="/learn/03-agents.html">&larr; Lesson 3: An AI agent, its tools and its policies</a><a href="/learn/05-workflows.html">Lesson 5: Workflows and human approval &rarr;</a></nav>
+<nav class="lesson-nav"><a href="/learn/03-agents.html">&larr; Lesson 3: An AI agent, its tools and policies</a><a href="/learn/05-workflows.html">Lesson 5: Workflows and human approval &rarr;</a></nav>
 <script src="/learn.js?v=f1aabd1916" defer></script>
     <p style="margin-top:2.6rem"><a class="btn" href="/">Back to the front page</a></p>
   </div>

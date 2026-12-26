@@ -1,6 +1,6 @@
 ---
 title: KeelSpec — The gate for software factories
-description: Bring any agent fleet. KeelSpec keeps product intent as typed, versioned source, gates every pull request with a deterministic check that calls no model, and records evidence you can verify. Agents propose, gates enforce, a human merges.
+description: KeelSpec keeps product intent as versioned specs and gates each agent pull request with a deterministic check. Agents propose, gates enforce, a human merges.
 url: https://keelspec.com/
 ---
 The line — seven agent stations, two human gates, three deterministic

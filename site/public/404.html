@@ -9,7 +9,7 @@
 <link rel="canonical" href="https://keelspec.com/404.html">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23191919'/><path d='M10.5 21.5 L17 28 L29.5 12.5' fill='none' stroke='%23fbcc00' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10.5' cy='21.5' r='3.6' fill='%23fff'/><circle cx='29.5' cy='12.5' r='3.6' fill='%2300b67a'/></svg>">
-<link rel="stylesheet" href="/styles.css?v=f9c77a8a25">
+<link rel="stylesheet" href="/styles.css?v=5d594d6e4f">
 <style>
   .err-wrap { min-height: 78vh; display: grid; place-items: center; text-align: center; }
   .err-card { max-width: 40rem; padding: 2.5rem 2.2rem; }
@@ -24,7 +24,8 @@
 <header class="nav">
   <div class="wrap nav-inner">
     <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
-    <nav class="nav-links">
+    <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span></button>
+    <nav class="nav-links" id="navLinks">
       <a href="/#how">How it works</a>
       <a href="/#diagnostics">Diagnostics</a>
       <a href="https://github.com/tarvitave/keelspec">GitHub</a>
@@ -49,5 +50,6 @@
   </div>
 </main>
 
+<script src="/main.js?v=83d8314a2b" defer></script>
 </body>
 </html>
