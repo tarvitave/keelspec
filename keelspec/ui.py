@@ -185,7 +185,9 @@ class Product:
         req = fn(self.root, str(run_id), step, str(by or "")[:120])
         return {"status": req["status"], "run_id": run_id, "step": step,
                 "approved_by": req.get("approved_by"),
-                "next": f"keelspec run --resume {run_id}"}
+                "next": ("the client's next identical call runs it, once"
+                         if str(run_id).startswith("gateway-")
+                         else f"keelspec run --resume {run_id}")}
 
     # ── inventory and evidence ───────────────────────────────────────────────
     def inventory(self) -> dict:

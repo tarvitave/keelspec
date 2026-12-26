@@ -1,7 +1,7 @@
 ---
 id: FEAT-mcp-policy-gateway
 title: "`keelspec gateway`: KeelSpec policies in front of tools, for agents built in any framework"
-status: idea
+status: shipped
 outcome: OUT-governed-agents-reach-production
 nfrs: [NFR-gateway-not-bypassable-by-claim]
 customer_impact: high
@@ -41,9 +41,16 @@ Today's approval request names the tool and operation and leaves out the argumen
 redacted approval summary is already on the backlog, and this feature needs it before
 anyone should approve money operations through it.
 
-**Open questions.**
+**Decided (2026-12-24), when it was built.**
 
-1. How long should an unused approval last by default? One hour is a starting point.
-2. Should the client poll by calling again, as written here, or should the gateway also
-   support MCP's own way of reporting long-running work where the client has it?
-3. Does one process per agent hold up for a team running dozens of agents?
+1. An unused approval lasts one hour from when it is signed, set per gateway with
+   `--approval-ttl`.
+2. The client asks again by making the same call. MCP's own way of reporting
+   long-running work is not used yet: a call waiting on a person can wait for days,
+   longer than a client holds a request open.
+3. One process per agent, as written. A team running dozens of agents runs dozens of
+   small processes; one process serving many agents would let a client's choice of
+   agent decide whose policies apply, which this design rules out.
+
+The redacted approval summary is still on the backlog. Until it exists, the approver
+sees the tool, operation, policies and roles, not the arguments (docs/gateway.md).

@@ -25,6 +25,13 @@ And it has a product, as code:
 - `product/scenarios/`: eight scenarios, including a prompt injection.
 - `product.config.yaml`: the types, and the `delivery` block the factory line reads.
 
+And an agent built without KeelSpec's runtime:
+
+- `front_desk.py`: plain Python and the MCP client, no model. It reaches the
+  shelter's tools only through `keelspec gateway AGENT-adoption-helper`, so the
+  helper's policies decide its calls too: a refund is denied, and an adoption waits
+  for the shelter manager. See `docs/gateway.md` in the KeelSpec repository.
+
 Copy it into a git repository of your own before you start:
 
 ```bash

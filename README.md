@@ -493,6 +493,10 @@ What holds, and is tested:
 - **`keelspec serve`** puts deployed agents behind an HTTP API (or MCP), with a
   separate approver token so whoever starts a run cannot approve it.
   `infra/agent-runtime/` has a container recipe.
+- **`keelspec gateway AGENT-x`** governs an agent KeelSpec doesn't run: an MCP server
+  between an agent built in LangGraph, Mastra or your own code and its tools, deciding
+  every call by the agent's policies. A call that needs approval waits; once a person
+  approves it, the same call runs once. See [docs/gateway.md](docs/gateway.md).
 
 What it is not: a hosted service, a visual agent builder, or a guarantee about what a
 model will say. It governs what an agent can *do*: which calls run, which wait for a

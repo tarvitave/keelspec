@@ -11,6 +11,9 @@
   file allows, and decides every call by policy before it runs.
   `keelspec tools check` catches a server whose operations have drifted from its
   file (PAC-073).
+- **As a gateway.** `keelspec gateway AGENT-x` is an MCP server that sits between an
+  agent built in any framework and its tool servers, and decides every call by the
+  agent's policies. See [the policy gateway](gateway.md).
 
 ## Workday, Jira, Salesforce and other systems
 
