@@ -43,7 +43,6 @@ import hmac
 import json
 import os
 import pathlib
-import secrets
 import sys
 import threading
 import time
@@ -56,11 +55,11 @@ from .agent import DEFAULT_MAX_RESULT_BYTES
 from .fixtures import ToolError
 from .policy import AgentPolicies, evaluate, offered_operations
 from .records import RunRecord, StepRecord
+from .approvals import KEY_ENV, key_file_exposed, load_key  # noqa: F401 (re-exported)
 from .redact import redact
 from .router_client import parse_tool_name, tool_name
 
 APPROVAL_TTL_SECONDS = 3600
-KEY_ENV = "KEELSPEC_GATEWAY_KEY"
 
 
 class GatewayRefused(RuntimeError):
@@ -70,39 +69,6 @@ class GatewayRefused(RuntimeError):
 def approvals_id(agent_id: str) -> str:
     """The approvals file one agent's gateway requests live in."""
     return f"gateway-{agent_id}"
-
-
-def load_key(root: str | pathlib.Path) -> bytes:
-    """The key for argument digests: ``KEELSPEC_GATEWAY_KEY``, else a key file the
-    first gateway creates under ``.keelspec/``."""
-    env = os.environ.get(KEY_ENV)
-    if env:
-        return env.encode()
-    path = pathlib.Path(root) / ".keelspec" / "gateway.key"
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.write(secrets.token_hex(32) + "\n")
-        except FileExistsError:
-            pass                                    # another gateway made it first
-    return path.read_text(encoding="utf-8").strip().encode()
-
-
-def key_file_exposed(root: str | pathlib.Path) -> bool:
-    """Whether ``.keelspec/gateway.key`` sits in a git repository that does not ignore
-    it, so a ``git add -A`` would commit it."""
-    import subprocess
-    path = pathlib.Path(root) / ".keelspec" / "gateway.key"
-    if os.environ.get(KEY_ENV) or not path.exists():
-        return False
-    try:
-        proc = subprocess.run(["git", "check-ignore", "-q", str(path)], cwd=root,
-                              capture_output=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return proc.returncode == 1                     # 0 ignored; 128 not a repository
 
 
 def digest(key: bytes, tool_id: str, operation: str, args: Any) -> str:
@@ -298,6 +264,8 @@ class Gateway:
                    "approved_by": "", "approved_at": "", "digest": d,
                    "requested_at": _iso(now), "requested_in": self.run_id,
                    "ttl_seconds": self.ttl, "used_at": "", "outcome": ""}
+            approvals.seal(self.key, self.file_id, req, approvals.summarize(
+                self.ap.tools[tool_id], operation, args, decision.redact_classes))
             reqs.append(req)
             approvals.write(self.root, self.file_id, data)
         rid = f"{self.file_id}/{step}"
@@ -308,8 +276,10 @@ class Gateway:
 
     def _waiting(self, req: dict, rid: str) -> dict:
         who = ", ".join(req.get("approvers") or []) or "a person"
+        extra = {"summary": req["summary"]} if "summary" in req else {}
         return {"status": "awaiting_approval", "request_id": rid,
                 "tool": f"{req['tool_id']}.{req['operation']}", "approvers": req.get("approvers"),
+                **extra,
                 "reason": f"this call needs approval by {who}. It has not run. Once "
                           f"approved (keelspec approvals approve {self.file_id} "
                           f"{req['step']} --by NAME), make the same call again within "

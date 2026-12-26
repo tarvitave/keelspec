@@ -22,6 +22,9 @@ Codes raised here:
            passing simulation evidence (only when ``.keelspec/evidence`` holds
            simulation evidence at all)
 - PAC-077  a scenario names a tool operation its agent cannot call
+- PAC-093  an operation's ``approval_summary`` or ``input_fields`` is malformed
+- PAC-094  a ``require_approval`` policy covers a money operation that lists no
+           ``approval_summary`` (warning; its approvers see no arguments)
 """
 from __future__ import annotations
 
@@ -45,6 +48,7 @@ OPS = {"==", "!=", ">", ">=", "<", "<=", "in", "not_in", "matches", "exists"}
 ORDERED = {">", ">=", "<", "<="}
 ARG_PATH = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)*$")
 SIDE_EFFECTS = ("none", "read", "write", "money")
+SCALAR_TYPES = {"string", "integer", "number", "boolean"}
 
 
 def enabled(config: Config) -> bool:
@@ -188,6 +192,44 @@ def _digest(path: pathlib.Path) -> str | None:
         return None
 
 
+def summary_problems(tool: dict, op: dict) -> list[str]:
+    """PAC-093: what is wrong with an operation's ``approval_summary`` and
+    ``input_fields``. Only scalar arguments the input schema declares may be listed."""
+    props = (op.get("input_schema") or {}).get("properties")
+    props = props if isinstance(props, dict) else {}
+    out: list[str] = []
+    listed = op.get("approval_summary")
+    if listed is not None:
+        if not isinstance(listed, list) or not all(isinstance(a, str) for a in listed):
+            out.append("approval_summary must be a list of argument names")
+        else:
+            for name in listed:
+                if name not in props:
+                    out.append(f"approval_summary names '{name}', which input_schema "
+                               f"does not declare")
+                    continue
+                spec = props[name] if isinstance(props[name], dict) else {}
+                types = spec.get("type")
+                types = set(types) if isinstance(types, list) else {types}
+                if not ("enum" in spec or (types - {"null"} and types - {"null"} <= SCALAR_TYPES)):
+                    out.append(f"approval_summary names '{name}', which is not a string, "
+                               f"integer, number, boolean or enum")
+    tags = op.get("input_fields")
+    if tags is not None:
+        if not isinstance(tags, dict):
+            out.append("input_fields must map argument names to data classes")
+        else:
+            classes = set(_as_list(tool.get("data_classes")))
+            for name, cls in tags.items():
+                if name not in props:
+                    out.append(f"input_fields tags '{name}', which input_schema does not "
+                               f"declare")
+                if cls not in classes:
+                    out.append(f"input_fields tags '{name}' as '{cls}', which is not one of "
+                               f"the tool's data_classes {sorted(classes)}")
+    return out
+
+
 # ── the checks ───────────────────────────────────────────────────────────────
 def validate(bundle: dict, config: Config, report: Report,
              root: pathlib.Path | None = None) -> None:
@@ -204,6 +246,9 @@ def validate(bundle: dict, config: Config, report: Report,
                 report.add("PAC-030", f"operation '{op['name']}' side_effects '{se}' "
                            f"not in {list(SIDE_EFFECTS)}", tool["_file"],
                            field="operations", value=str(se))
+            for problem in summary_problems(tool, op):
+                report.add("PAC-093", f"{tool['id']}.{op['name']}: {problem}", tool["_file"],
+                           field="operations", value=str(op["name"]))
 
     for pol in policies.values():
         for problem in match_problems(pol.get("match")) + when_problems(pol.get("when")):
@@ -284,6 +329,13 @@ def _check_agent(agent: dict, tools: dict, policies: dict, scenarios: list,
             if not effects & PERMITTING and not always_denied:
                 report.add("PAC-071", f"{tool['id']}.{op} has no allow policy and would "
                            f"always be denied", where, "warning",
+                           field="policies", value=f"{tool['id']}.{op}")
+            # PAC-094: a person decides this money call but would see none of it.
+            if side_effects_of(tool, op) == "money" and "require_approval" in effects \
+                    and not operations(tool)[op].get("approval_summary"):
+                report.add("PAC-094", f"{tool['id']}.{op} moves money and needs approval, "
+                           f"but lists no approval_summary, so its approvers see none of "
+                           f"its arguments", where, "warning",
                            field="policies", value=f"{tool['id']}.{op}")
             # PAC-074: the money path needs a person or a deny in front of it.
             if high and side_effects_of(tool, op) == "money" and not effects & GUARDING:

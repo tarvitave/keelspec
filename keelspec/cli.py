@@ -835,6 +835,8 @@ def _approvals(args) -> int:
             who = f" by {r['approved_by']}" if r["approved_by"] else ""
             print(f"{r['run_id']}  step {r['step']}  {r['tool_id']}.{r['operation']}  "
                   f"{r['status']}{who}")
+            if r.get("summary"):
+                print(f"    arguments: {approvals.summary_text(r['summary'])}")
         return 0
     if not args.run_id:
         print(f"approvals {args.action} needs a run id", file=sys.stderr)

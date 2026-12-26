@@ -17,7 +17,7 @@ new one. Ranges mirror the original product-as-code design:
 
 Who owns which numbers (the block policy, see ``BLOCKS``):
 
-  * ``PAC-000`` to ``PAC-099`` — this library. ``090`` to ``092`` are in use.
+  * ``PAC-000`` to ``PAC-099`` — this library. ``090`` to ``094`` are in use.
   * ``PAC-100`` to ``PAC-899`` — official plugin packs, one block of a hundred
     each. A block is assigned here, in the core, before the pack ships a code, so
     two packs can never collide. A pack never uses a number outside its block.
@@ -75,6 +75,12 @@ CODES: dict[str, str] = {
     "PAC-092": ("a github_check evidence source names the GitHub Actions app, whose check "
                 "runs a pull request's own workflows can write, without a "
                 "trust_actions_app reason"),
+    # 093-094: what an approver sees (approval_summary, input_fields)
+    "PAC-093": ("a tool operation's approval_summary or input_fields is malformed: an "
+                "argument input_schema does not declare, one that is not a scalar, or a "
+                "data class the tool does not declare"),
+    "PAC-094": ("a require_approval policy covers a money operation that lists no "
+                "approval_summary, so its approvers see none of its arguments (warning)"),
 }
 
 # The block policy (I-3: codes are API, so numbers are allocated before they are used).
