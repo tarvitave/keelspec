@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tarvitave/keelspec@v1.4.0
+      - uses: tarvitave/keelspec@v1.5.0
 ```
 
 `keelspec evidence` writes a content-addressed record of what the gate checked,
