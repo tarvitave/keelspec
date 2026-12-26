@@ -129,7 +129,7 @@
       "reversible": true,
       "rollback": null,
       "runbook": null,
-      "status": "idea",
+      "status": "shipped",
       "title": "Required evidence from GitHub check runs, accepted only from GitHub Apps the team names"
     },
     {

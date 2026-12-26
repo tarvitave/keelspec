@@ -225,6 +225,52 @@ and `keelspec merge-check` reads the file an earlier CI step wrote:
       - run: keelspec merge-check --base origin/${{ github.base_ref }}
 ```
 
+**GitHub check runs.** A scanner that reports to the pull request as a check run
+(CodeQL and other code scanning, Snyk, SonarCloud, Semgrep's app) is a
+`github_check` source. Name the check run and the numeric id of the GitHub App that
+writes it. Find the id in the check run's `app.id` from
+`gh api repos/OWNER/REPO/commits/SHA/check-runs`; an id never changes, a slug does
+when the app is renamed.
+
+```yaml
+    - id: codeql
+      kind: github_check
+      name: "CodeQL"            # the check run's name
+      app_id: 57789             # the app that must have written it (look yours up)
+      accept: [success]         # the default; neutral and skipped may be added
+      timeout: 900              # seconds to wait for a run still in progress
+      token_env: GITHUB_TOKEN   # the default; it needs only checks: read
+```
+
+`keelspec merge-check` reads the check runs on the pull request's head commit (from
+the `pull_request` event, not the merge commit `actions/checkout` makes), and waits
+for one that hasn't appeared or completed, up to `timeout`. The latest completed run
+from that app decides. A run with the same name from any other app is ignored, and
+the result says one was seen: anyone with write access can create a check run under
+any name, but only an installed app can write one as itself. Commit statuses are
+never read, because a status doesn't record who wrote it. No run in time, a missing
+token, a refused request, a rate limit or a network error each fail the requirement.
+In the line the source is `pending`: an unpushed change has no check runs.
+
+Give the job `checks: read`, and the API address comes from `GITHUB_API_URL`, so
+GitHub Enterprise Server works too:
+
+```yaml
+    permissions: {contents: read, checks: read}
+    steps:
+      - run: keelspec merge-check --base origin/${{ github.base_ref }}
+        env: {GITHUB_TOKEN: "${{ github.token }}"}
+```
+
+**The GitHub Actions app needs your reason.** A workflow job's check runs are
+written as the GitHub Actions app (id 15368), and a pull request that edits
+`.github/workflows/` runs its own version of those workflows, with a token that can
+write check runs as that app. So `validate` reports a source naming that app as
+PAC-092, unless `trust_actions_app` gives the reason a pull request can't change
+those workflows, such as an organisation ruleset that requires them. Every result
+accepted that way carries the reason, in the run record, `merge-check --json` and
+`keelspec evidence`, and `merge-check` prints it beside the pass.
+
 **The change can't supply its own evidence.** In the line, a file already at `path`
 before the scanner runs is refused: the builder may have left it. The line deletes
 the file after reading it, so it never joins the diff. In CI, a SARIF file that is
@@ -252,8 +298,10 @@ counts by level, the rule ids that counted and the waivers. No finding message, 
 path or code snippet from a tool is recorded. Nothing here replaces your repository's
 required status checks: branch protection applies one set of checks to every pull
 request, and this adds checks that depend on the feature's risk and are kept with its
-record. `validate` reports a tier that requires an undeclared source (PAC-090) and a
-malformed source (PAC-091).
+record. For a check run the record holds its id, the app's id and slug and the
+conclusion, never its output title, summary, text or annotations. `validate` reports
+a tier that requires an undeclared source (PAC-090), a malformed source (PAC-091) and
+an untrusted GitHub Actions source (PAC-092).
 
 ## What the line reads before it asks
 

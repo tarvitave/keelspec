@@ -1,7 +1,7 @@
 ---
 id: FEAT-github-check-evidence
 title: "Required evidence from GitHub check runs, accepted only from GitHub Apps the team names"
-status: idea
+status: shipped
 outcome: OUT-agent-changes-pass-risk-review
 nfrs: [NFR-evidence-not-supplied-by-the-change]
 customer_impact: high
