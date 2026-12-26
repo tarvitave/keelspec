@@ -237,6 +237,7 @@ def main() -> int:
       <p class="lede">Why specs rot, what a validated graph buys you, and what breaks in real
         repositories. Every post on this page is a typed artifact &mdash; ids, categories and
         cross-links are validated by <code style="font-family:var(--mono)">keelspec</code> in CI.</p>
+      <p style="margin-top:1rem"><a href="/newsletters/">The newsletter, twice a week: every issue &rarr;</a></p>
     </div>
     <div class="post-grid">
       {''.join(cards)}

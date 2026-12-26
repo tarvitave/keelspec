@@ -67,6 +67,8 @@ jobs:
             -e "ssh -i ~/.ssh/id_deploy -o BatchMode=yes" \
             --exclude '.env' \
             --exclude '__pycache__' \
+            --exclude '/public/newsletters/' \
+            --exclude '/public/sitemap-newsletters.xml' \
             site/public site/api site/playground site/Caddyfile site/docker-compose.yml site/.env.example \
             "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}:/opt/keelspec-site/"
 

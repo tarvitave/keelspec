@@ -24,7 +24,7 @@ import httpx
 
 from store import active_subscribers, cursor, now
 
-MODEL = "claude-opus-5"
+MODEL = os.getenv("NEWSLETTER_MODEL", "claude-opus-5-5")
 FROM_EMAIL = os.getenv("NEWSLETTER_FROM", "marketing@keelspec.com")
 POSTMARK_TOKEN = os.getenv("POSTMARK_TOKEN", "")
 AUTOSEND = os.getenv("NEWSLETTER_AUTOSEND", "off").lower() == "on"
@@ -161,7 +161,12 @@ subject: under 60 characters, specific, no colon-prefixed labels.
 body: the newsletter in plain markdown, 250-400 words."""
 
     client = _client()
-    response = client.messages.create(
+    # Server-side fallback: if a safety classifier declines, the API re-runs the
+    # request on a fallback model in the same call. A final stop_reason of "refusal"
+    # still means the whole chain declined, and is handled below.
+    response = client.beta.messages.create(
+        betas=["server-side-fallback-2026-07-01"],
+        extra_body={"fallbacks": "default"},
         model=MODEL,
         max_tokens=16000,
         system=SYSTEM,
@@ -430,17 +435,36 @@ def archive(issue_id: int | None = None) -> None:
                 issues = [one] + list(issues)
 
     for issue in issues:
-        when = datetime.fromtimestamp(issue["created"], timezone.utc).strftime("%d %B %Y")
+        stamp = datetime.fromtimestamp(issue["created"], timezone.utc)
+        when = stamp.strftime("%d %B %Y").lstrip("0")
+        path = f"/newsletters/{issue['slug']}.html"
+        summary = _summary(issue)
+        words = len(re.sub(r"<[^>]+>", " ", issue["body_html"] or "").split())
+        ld = json.dumps({
+            "@context": "https://schema.org", "@type": "BlogPosting",
+            "headline": issue["subject"], "description": summary,
+            "datePublished": stamp.strftime("%Y-%m-%d"),
+            "author": {"@type": "Organization", "name": "KeelSpec"},
+            "url": f"{SITE}{path}",
+        }).replace("</", "<\\/")
+        # The same markup as a blog post (render_blog.py), so an issue reads as one.
         (out / f"{issue['slug']}.html").write_text(_page(
             f"{issue['subject']} — KeelSpec newsletter",
-            f"""<main class="section"><div class="wrap prose">
-  <a class="back-link" href="/newsletters/">&larr; All issues</a>
-  <span class="eyebrow">Newsletter</span>
-  <h1>{html.escape(issue['subject'])}</h1>
-  <p class="updated">{when}</p>
-  <div class="post-body">{issue['body_html']}</div>
-  <p style="margin-top:2.6rem"><a class="btn btn-primary" href="/#start">Get started with KeelSpec</a></p>
-</div></main>""", description=_summary(issue), path=f"/newsletters/{issue['slug']}.html"),
+            f"""<main>
+<article class="section post">
+  <div class="wrap post-wrap">
+    <a class="back-link" href="/newsletters/">&larr; All issues</a>
+    <span class="badge" style="background:#191919;color:#fbcc00">newsletter</span>
+    <h1>{html.escape(issue['subject'])}</h1>
+    <div class="post-meta">{when} &middot; {max(1, round(words / 220))} min read &middot; KeelSpec</div>
+    <div class="post-body">
+      {issue['body_html']}
+    </div>
+    <p style="margin-top:2.6rem"><a class="btn btn-primary" href="/#start">Get started with KeelSpec</a></p>
+  </div>
+</article>
+</main>""", description=summary, path=path,
+            extra_head=f'<script type="application/ld+json">{ld}</script>'),
             encoding="utf-8", newline="\n")
 
     rows = "".join(
@@ -465,6 +489,20 @@ def archive(issue_id: int | None = None) -> None:
 </div></main>""", description="Every KeelSpec newsletter issue, archived: short notes on "
               "product-as-code and governed agents, twice a week.", path="/newsletters/"),
         encoding="utf-8", newline="\n")
+    _write_sitemap([i for i in issues if i["status"] == "sent"])
+
+
+def _write_sitemap(issues) -> None:
+    """sitemap-newsletters.xml, named in robots.txt: the main sitemap is built from
+    the repository and cannot list issues the server writes."""
+    urls = [f"  <url><loc>{SITE}/newsletters/</loc></url>"] + [
+        f"  <url><loc>{SITE}/newsletters/{html.escape(i['slug'])}.html</loc>"
+        f"<lastmod>{datetime.fromtimestamp(i['created'], timezone.utc):%Y-%m-%d}</lastmod></url>"
+        for i in issues]
+    (PUBLIC / "sitemap-newsletters.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(urls) + "\n</urlset>\n", encoding="utf-8", newline="\n")
 
 
 def _summary(issue) -> str:
@@ -489,7 +527,7 @@ def _chrome() -> dict:
                 "footer": "", "favicon": "", "subscribe": ""}
 
 
-def _page(title: str, body: str, *, description: str, path: str) -> str:
+def _page(title: str, body: str, *, description: str, path: str, extra_head: str = "") -> str:
     c = _chrome()
     t, d = html.escape(title), html.escape(description)
     return f"""<!doctype html>
@@ -511,6 +549,7 @@ def _page(title: str, body: str, *, description: str, path: str) -> str:
 <link rel="icon" href="{c['favicon']}">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/blog.css">
+{extra_head}
 </head>
 <body>
 {c['nav']}

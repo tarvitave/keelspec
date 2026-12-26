@@ -9,6 +9,8 @@ Why specs rot, what a validated graph buys you, and what breaks in real
  repositories. Every post on this page is a typed artifact — ids, categories and
  cross-links are validated by `keelspec` in CI.
 
+[The newsletter, twice a week: every issue →](/newsletters/)
+
 ### Release 0.2.0: evidence records and the agent lifecycle
 
 Two new surfaces on top of the compiler and the gate. The core is unchanged - two dependencies, no network, still the thing CI runs.
