@@ -440,7 +440,8 @@ def archive(issue_id: int | None = None) -> None:
   <p class="updated">{when}</p>
   <div class="post-body">{issue['body_html']}</div>
   <p style="margin-top:2.6rem"><a class="btn btn-primary" href="/#start">Get started with KeelSpec</a></p>
-</div></main>"""), encoding="utf-8", newline="\n")
+</div></main>""", description=_summary(issue), path=f"/newsletters/{issue['slug']}.html"),
+            encoding="utf-8", newline="\n")
 
     rows = "".join(
         f"""<a class="issue" href="/newsletters/{html.escape(i['slug'])}.html">
@@ -461,33 +462,62 @@ def archive(issue_id: int | None = None) -> None:
       if we sent it, it is here.</p>
   </div>
   <div class="issue-list">{rows}</div>
-</div></main>"""), encoding="utf-8", newline="\n")
+</div></main>""", description="Every KeelSpec newsletter issue, archived: short notes on "
+              "product-as-code and governed agents, twice a week.", path="/newsletters/"),
+        encoding="utf-8", newline="\n")
 
 
-def _page(title: str, body: str) -> str:
-    """Import lazily so the API container does not need the site tooling on the path."""
-    favicon = ("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>"
-               "<rect width='100' height='100' rx='18' fill='%23191919'/><text x='50' y='72' "
-               "font-family='Arial Narrow,Impact,sans-serif' font-size='62' font-weight='900' "
-               "fill='%23fbcc00' text-anchor='middle'>F</text></svg>")
+def _summary(issue) -> str:
+    """A meta description from an issue's first paragraph, at most 160 characters."""
+    text = re.sub(r"<[^>]+>", " ", issue["body_html"] or "")
+    text = " ".join(html.unescape(text).split())
+    return text if len(text) <= 160 else text[:157].rsplit(" ", 1)[0] + "..."
+
+
+# The site's header, footer, favicon and signup block, written by
+# site/tools/render_blog.py so archive pages match the rest of the site (a test fails
+# when the copy drifts).
+_CHROME_PATH = pathlib.Path(__file__).with_name("site_chrome.json")
+
+
+def _chrome() -> dict:
+    try:
+        return json.loads(_CHROME_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"nav": '<header class="nav"><div class="wrap nav-inner"><a class="logo" '
+                       'href="/">KeelSpec</a></div></header>',
+                "footer": "", "favicon": "", "subscribe": ""}
+
+
+def _page(title: str, body: str, *, description: str, path: str) -> str:
+    c = _chrome()
+    t, d = html.escape(title), html.escape(description)
     return f"""<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)}</title>
-<link rel="icon" href="{favicon}">
-<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/blog.css">
-</head><body>
-<header class="nav"><div class="wrap nav-inner">
-  <a class="logo" href="/"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
-  <nav class="nav-links">
-    <a href="/#how">How it works</a><a href="/blog/">Blog</a>
-    <a href="/newsletters/">Newsletters</a>
-    <a href="https://github.com/tarvitave/keelspec">GitHub</a>
-  </nav>
-</div></header>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{t}</title>
+<meta name="description" content="{d}">
+<link rel="canonical" href="{SITE}{path}">
+<meta property="og:type" content="article">
+<meta property="og:title" content="{t}">
+<meta property="og:description" content="{d}">
+<meta property="og:url" content="{SITE}{path}">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="{SITE}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="{c['favicon']}">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/blog.css">
+</head>
+<body>
+{c['nav']}
 {body}
-<footer class="footer"><div class="wrap"><div class="footer-base" style="border:0;margin:0">
-  <span>&copy; 2026 KeelSpec</span>
-  <span><a href="/privacy.html">Privacy</a> &middot; <a href="/terms.html">Terms</a></span>
-</div></div></footer>
-</body></html>"""
+{c['subscribe']}
+{c['footer']}
+<script src="/main.js" defer></script>
+</body>
+</html>
+"""

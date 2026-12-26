@@ -1,6 +1,6 @@
 ---
 title: Terms of Use — KeelSpec
-description: The terms governing use of keelspec.com and the KeelSpec software.
+description: The terms that govern use of the keelspec.com website and the open-source KeelSpec software, including the playground.
 url: https://keelspec.com/terms.html
 ---
 # Terms of use

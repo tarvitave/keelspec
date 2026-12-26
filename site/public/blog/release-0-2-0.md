@@ -1,9 +1,9 @@
 ---
-title: KeelSpec 0.2.0 — evidence records and the agent-built lifecycle — KeelSpec
+title: Release 0.2.0: evidence records and the agent lifecycle — KeelSpec
 description: Two new surfaces on top of the compiler and the gate. The core is unchanged - two dependencies, no network, still the thing CI runs.
 url: https://keelspec.com/blog/release-0-2-0.html
 ---
-# KeelSpec 0.2.0 — evidence records and the agent-built lifecycle
+# Release 0.2.0: evidence records and the agent lifecycle
 
 Two new surfaces on top of the compiler and the gate. The core is unchanged - two dependencies, no network, still the thing CI runs.
 

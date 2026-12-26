@@ -1,6 +1,6 @@
 ---
 title: The factory: AI approval for low-risk changes — KeelSpec
-description: Run a backlog of features down the governed line at once, review each change against escalation rules, let an AI approver sign off only what is provably low risk, and let CI merge after keelspec merge-check. With a one-minute offline demo.
+description: Run a backlog down the governed line: each change is checked against escalation rules, an AI approver signs off only low-risk ones, and CI merges.
 url: https://keelspec.com/factory.html
 ---
 # A backlog down the line, with AI approval for the small stuff

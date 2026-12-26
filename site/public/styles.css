@@ -175,10 +175,12 @@ h3 { font-size: clamp(1.25rem, 2.4vw, 1.6rem); letter-spacing: 0.3px; }
 .logo:hover .logo-glyph { transform: translate(-1px, -1px); }
 .logo-glyph { transition: transform 0.1s ease; }
 
-.nav-links { display: flex; gap: 1.6rem; margin-left: auto; align-items: center; }
+/* Tight enough that the home page's eleven links fit the 1200px wrap; below
+   1220px the menu folds into the toggle (see responsive). */
+.nav-links { display: flex; gap: 1.15rem; margin-left: auto; align-items: center; }
 .nav-links a {
-  text-decoration: none; font-weight: 600; font-size: 0.92rem;
-  letter-spacing: 0.3px; text-transform: uppercase;
+  text-decoration: none; font-weight: 600; font-size: 0.86rem;
+  letter-spacing: 0.2px; text-transform: uppercase;
   padding-bottom: 2px; border-bottom: 3px solid transparent;
 }
 .nav-links a:hover { border-bottom-color: var(--yellow); }
@@ -596,19 +598,8 @@ pre .o { color: var(--orange); }
 .band-ink .term { border-color: #4a4a4a; box-shadow: 8px 8px 0 var(--yellow); }
 
 /* ── responsive ──────────────────────────────────────────────────────────── */
-@media (max-width: 1040px) {
-  .pdlc-row-auto { grid-template-columns: repeat(3, 1fr); }
-  .fit { grid-template-columns: 1fr; }
-  .steps { grid-template-columns: 1fr; }
-  .diags { grid-template-columns: repeat(2, 1fr); }
-  .diag-hero { grid-column: span 2; grid-template-columns: 1fr; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .footer-grid { grid-template-columns: 1fr 1fr; }
-}
-
-@media (max-width: 900px) {
-  .hero-grid, .split { grid-template-columns: 1fr; }
-  .scaffold .wrap { grid-template-columns: 1fr; }
+/* The menu folds into the toggle where the full row no longer fits. */
+@media (max-width: 1220px) {
   .nav-links {
     position: fixed; inset: 76px 0 auto 0;
     display: none; flex-direction: column; align-items: stretch; gap: 0;
@@ -625,6 +616,21 @@ pre .o { color: var(--orange); }
     background: var(--yellow); border: var(--bd); border-radius: 10px; box-shadow: var(--sh-sm);
   }
   .nav-toggle span { display: block; width: 20px; height: 2.5px; background: var(--ink); box-shadow: 0 -6px 0 var(--ink), 0 6px 0 var(--ink); }
+}
+
+@media (max-width: 1040px) {
+  .pdlc-row-auto { grid-template-columns: repeat(3, 1fr); }
+  .fit { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: 1fr; }
+  .diags { grid-template-columns: repeat(2, 1fr); }
+  .diag-hero { grid-column: span 2; grid-template-columns: 1fr; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .footer-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 900px) {
+  .hero-grid, .split { grid-template-columns: 1fr; }
+  .scaffold .wrap { grid-template-columns: 1fr; }
   .problem-stage { min-height: 0; display: grid; gap: 1.2rem; place-items: stretch; }
   .doc, .doc-1, .doc-2, .doc-3 { position: relative; transform: none; width: 100%; }
   .doc-1, .doc-2 { display: none; }
