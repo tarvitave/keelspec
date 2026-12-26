@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeelSpec home page: theme options</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1f2328; background: #f6f7f9; line-height: 1.55; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 32px 28px 64px; }
+  h1 { font-size: 1.9rem; margin: 0 0 6px; }
+  .lede { color: #555; max-width: 60rem; }
+  .option { background: #fff; border: 1px solid #e3e5e8; border-radius: 14px; margin-top: 28px; overflow: hidden; }
+  .head { display: flex; align-items: baseline; gap: 14px; padding: 18px 22px; border-bottom: 1px solid #e3e5e8; flex-wrap: wrap; }
+  .head h2 { margin: 0; font-size: 1.25rem; }
+  .head a { margin-left: auto; font-size: .9rem; }
+  .tag { font-size: .78rem; padding: 2px 9px; border-radius: 999px; background: #eef1f4; color: #444; }
+  .tag.rec { background: #e7f6ee; color: #0a7a46; }
+  .body { display: grid; grid-template-columns: 1.6fr 1fr; }
+  .frame { border-right: 1px solid #e3e5e8; height: 560px; overflow: hidden; position: relative; background: #fff; }
+  .frame iframe { width: 1440px; height: 1120px; border: 0; transform: scale(.5); transform-origin: 0 0; }
+  .notes { padding: 18px 22px; font-size: .93rem; }
+  .notes h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: #666; margin: 14px 0 6px; }
+  .notes h3:first-child { margin-top: 0; }
+  .notes ul { margin: 0; padding-left: 18px; }
+  .notes li { margin: 3px 0; }
+  .cost { margin-top: 12px; font-size: .88rem; color: #444; background: #f6f7f9; border-radius: 8px; padding: 8px 10px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 18px; background: #fff; font-size: .9rem; }
+  th, td { border: 1px solid #e3e5e8; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f6f7f9; }
+  @media (max-width: 1000px) { .body { grid-template-columns: 1fr; } .frame { border-right: 0; border-bottom: 1px solid #e3e5e8; } }
+</style>
+</head>
+<body><div class="wrap">
+<h1>Home page: is the current theme right, and what else could it be?</h1>
+<p class="lede">Three alternatives to the current look, each built with the home page's real headline, copy and terminal so that only the theme differs. Open any of them full size with its link. These are drafts in <code>site/drafts/themes/</code>; nothing here is deployed.</p>
+
+<div class="option">
+  <div class="head"><h2>Current: neo-brutalist</h2><span class="tag">today</span><a href="https://keelspec.com/" target="_blank" rel="noopener">Open keelspec.com ↗</a></div>
+  <div class="notes">
+    <p>Thick black borders, hard offset shadows, a condensed all-caps poster face (Anton), a dotted grid, cartoon robot faces on the station carousel, and bright yellow.</p>
+    <h3>What works</h3>
+    <ul>
+      <li>Distinctive and memorable. Nobody mistakes it for another dev tool.</li>
+      <li>High contrast, so it is easy to read and meets contrast guidelines.</li>
+      <li>Already consistent across all 43 pages, the blog and the course.</li>
+      <li>It fits developers trying an open-source tool, who are the audience today.</li>
+    </ul>
+    <h3>What does not, for this product</h3>
+    <ul>
+      <li>KeelSpec sells rigor: audit evidence, model-risk review, a gate a payments team relies on. A comic register works against that with engineering leaders, platform teams and regulated buyers.</li>
+      <li>The heavy borders and shadows compete with the dense technical content: code, ledgers, tables, diagnostics.</li>
+      <li>All-caps condensed type is slow to read at length and wide in menus (the menu overflow fixed today came partly from that).</li>
+      <li>Neo-brutalism peaked as a trend in 2023 and 2024, and it is starting to look dated.</li>
+    </ul>
+    <p><strong>Verdict:</strong> it suits the current stage, developers and early adopters. It suits the enterprise and regulated buyers the roadmap points at less well.</p>
+  </div>
+</div>
+
+<div class="option">
+  <div class="head"><h2>A. Refined current</h2><span class="tag rec">lowest risk</span><a href="a-refined.html" target="_blank">Open full size ↗</a></div>
+  <div class="body">
+    <div class="frame"><iframe src="a-refined.html" title="Theme A" loading="lazy"></iframe></div>
+    <div class="notes">
+      <p>Keeps the yellow, the ink, the tick logo and the warmth. Drops the comic weight: hairline borders, soft shadows, a sentence-case sans headline with a yellow highlighter, and more white space.</p>
+      <h3>Pros</h3>
+      <ul><li>Still recognisably KeelSpec, so existing visitors and screenshots still match.</li><li>Reads as more serious without becoming generic.</li><li>Mostly a change to the CSS tokens; page structure stays.</li></ul>
+      <h3>Cons</h3>
+      <ul><li>Less striking than today. It gives up some of the personality.</li><li>A half step: if enterprise is the target, B may follow anyway.</li></ul>
+      <div class="cost"><strong>Cost:</strong> about 2 to 4 days. Mostly <code>styles.css</code>, plus a check of every page type (home, blog, course, factory, playground, admin).</div>
+    </div>
+  </div>
+</div>
+
+<div class="option">
+  <div class="head"><h2>B. Engineering-grade</h2><span class="tag">best for enterprise buyers</span><a href="b-engineering.html" target="_blank">Open full size ↗</a></div>
+  <div class="body">
+    <div class="frame"><iframe src="b-engineering.html" title="Theme B" loading="lazy"></iframe></div>
+    <div class="notes">
+      <p>The register of infrastructure and security tooling. Cool neutrals, one deep-blue accent, green for "pass", hairline rules, and a diagram of a pull request moving through the line as the hero.</p>
+      <h3>Pros</h3>
+      <ul><li>Signals trust and rigor to engineering leaders, security and compliance reviewers.</li><li>Calm layout suits dense content: diagrams, code, ledgers.</li><li>The hero diagram explains the product in one look, better than a terminal alone.</li></ul>
+      <h3>Cons</h3>
+      <ul><li>Generic risk: many developer tools look like this, so it is less memorable.</li><li>Moves away from the yellow brand; the og image, carousel and robot art need redoing.</li><li>The most work of the three.</li></ul>
+      <div class="cost"><strong>Cost:</strong> about 1.5 to 2 weeks. A new stylesheet, a rebuilt home page and carousel, new social images, and a pass over every generator template.</div>
+    </div>
+  </div>
+</div>
+
+<div class="option">
+  <div class="head"><h2>C. Dark console</h2><span class="tag">best for developers and platform teams</span><a href="c-console.html" target="_blank">Open full size ↗</a></div>
+  <div class="body">
+    <div class="frame"><iframe src="c-console.html" title="Theme C" loading="lazy"></iframe></div>
+    <div class="notes">
+      <p>Dark by default, using the gate's own output as the visual language: monospace labels, a run ledger as the hero, and status colours that mean what they mean in CI. Yellow stays as the single brand accent.</p>
+      <h3>Pros</h3>
+      <ul><li>Shows the product's actual output (ledger, codes, evidence) instead of describing it.</li><li>Feels native to the people who run CI and agents; keeps the yellow.</li><li>Striking, so it stays memorable.</li></ul>
+      <h3>Cons</h3>
+      <ul><li>Long reading (the blog, the course, legal pages) is harder in dark mode; those pages would need a light variant.</li><li>Can look like many AI-agent startups; less reassuring to compliance readers.</li><li>Status colours on dark need care to stay accessible.</li></ul>
+      <div class="cost"><strong>Cost:</strong> about 1 to 1.5 weeks. A dark home page and section styles, a light reading mode for long pages, and new social images.</div>
+    </div>
+  </div>
+</div>
+
+<h2 style="margin-top:36px;font-size:1.25rem">Side by side</h2>
+<table>
+  <tr><th></th><th>Current</th><th>A. Refined</th><th>B. Engineering</th><th>C. Console</th></tr>
+  <tr><td>Signals rigor to enterprise and regulated buyers</td><td>Low</td><td>Medium</td><td>High</td><td>Medium</td></tr>
+  <tr><td>Memorable</td><td>High</td><td>Medium-high</td><td>Medium-low</td><td>High</td></tr>
+  <tr><td>Readability of long pages</td><td>Medium</td><td>High</td><td>High</td><td>Medium (needs a light mode)</td></tr>
+  <tr><td>Keeps the yellow brand</td><td>Yes</td><td>Yes</td><td>Logo only</td><td>Yes, as accent</td></tr>
+  <tr><td>Effort</td><td>None</td><td>2-4 days</td><td>1.5-2 weeks</td><td>1-1.5 weeks</td></tr>
+  <tr><td>Risk to SEO</td><td colspan="4">None for any option, as long as URLs, titles and copy stay the same.</td></tr>
+</table>
+<p class="lede" style="margin-top:18px"><strong>Recommendation:</strong> A now, because it is cheap, keeps the brand and fixes most of the "toy" signal. Then decide between staying there and moving to B once it is clear whether the next buyers are developers or enterprise and regulated teams.</p>
+</div></body>
+</html>

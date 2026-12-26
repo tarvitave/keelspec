@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theme B: Engineering-grade — KeelSpec mockup</title>
+<style>
+/* Theme B — "Engineering-grade": the register of infrastructure and security
+   tooling. Cool neutrals, one deep-blue accent and a green "pass" colour, a calm
+   sans, hairline rules, a product diagram as the hero. Yellow survives only as the
+   tick in the logo. */
+:root {
+  --ink: #0f172a; --body: #334155; --muted: #64748b; --line: #e2e8f0; --soft: #f8fafc;
+  --accent: #1d4ed8; --accent-soft: #eff4ff; --pass: #059669; --fail: #dc2626; --warn: #b45309;
+  --sans: Inter, "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font-family: var(--sans); color: var(--body); background: #fff; line-height: 1.65; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+nav.top { border-bottom: 1px solid var(--line); }
+nav.top .wrap { display: flex; align-items: center; height: 64px; gap: 28px; }
+.logo { display: flex; gap: 9px; align-items: center; font-weight: 650; color: var(--ink); text-decoration: none; letter-spacing: -.01em; }
+.links { display: flex; gap: 26px; margin-left: auto; font-size: .9rem; }
+.links a { color: var(--body); text-decoration: none; }
+.btn { display: inline-flex; padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: .92rem; text-decoration: none; }
+.btn-primary { background: var(--ink); color: #fff; }
+.btn-ghost { color: var(--ink); border: 1px solid var(--line); background: #fff; }
+.hero { padding: 96px 0 80px; background: radial-gradient(1200px 400px at 70% -10%, var(--accent-soft), transparent 70%); }
+.pill { display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: .82rem; color: var(--body); background: #fff; }
+.pill b { color: var(--accent); font-weight: 600; }
+h1 { color: var(--ink); font-size: clamp(2.7rem, 5.4vw, 4.2rem); line-height: 1.04; letter-spacing: -.035em; margin: 22px 0 22px; font-weight: 700; max-width: 14ch; }
+.lede { font-size: 1.16rem; max-width: 38rem; }
+.row { display: flex; gap: 12px; margin-top: 30px; flex-wrap: wrap; }
+.install { margin-top: 18px; font-family: var(--mono); font-size: .86rem; color: var(--muted); }
+.install code { color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+/* the hero diagram: a pull request moving through the line */
+.flow { margin-top: 64px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 18px 40px rgba(15,23,42,.06); padding: 26px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.step { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--soft); position: relative; }
+.step small { font-family: var(--mono); color: var(--muted); font-size: .72rem; }
+.step b { display: block; color: var(--ink); margin: 4px 0 6px; font-size: .98rem; }
+.step .st { font-family: var(--mono); font-size: .76rem; }
+.st.pass { color: var(--pass); } .st.fail { color: var(--fail); } .st.wait { color: var(--warn); }
+.step.gate { background: var(--accent-soft); border-color: #c7d7fe; }
+section { padding: 92px 0; border-top: 1px solid var(--line); }
+.kicker { color: var(--accent); font-weight: 600; font-size: .88rem; }
+h2 { color: var(--ink); font-size: clamp(1.9rem, 3.2vw, 2.5rem); letter-spacing: -.025em; line-height: 1.15; margin: 8px 0 12px; }
+.sub { max-width: 42rem; font-size: 1.05rem; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 44px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.cell { padding: 28px; border-right: 1px solid var(--line); }
+.cell:last-child { border-right: 0; }
+.cell h3 { color: var(--ink); font-size: 1.08rem; margin: 10px 0 8px; }
+.ico { width: 34px; height: 34px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-family: var(--mono); font-size: .8rem; font-weight: 600; }
+.logos { display: flex; gap: 40px; color: var(--muted); font-weight: 600; font-size: .95rem; margin-top: 18px; flex-wrap: wrap; }
+footer { border-top: 1px solid var(--line); padding: 30px 0; color: var(--muted); font-size: .86rem; }
+@media (max-width: 900px) { .flow, .grid3 { grid-template-columns: 1fr; } .cell { border-right: 0; border-bottom: 1px solid var(--line); } .links { display: none; } }
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap">
+  <a class="logo" href="#"><svg width="26" height="26" viewBox="0 0 40 40"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#0f172a"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>KeelSpec</a>
+  <div class="links"><a href="#">Product</a><a href="#">Learn</a><a href="#">Playground</a><a href="#">Docs</a><a href="#">Blog</a><a href="#">GitHub</a></div>
+  <a class="btn btn-primary" href="#">Get started</a>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <span class="pill"><b>v1.5</b> keelspec gateway: policies in front of any agent's tools →</span>
+  <h1>The gate for software factories.</h1>
+  <p class="lede">Bring any agent fleet: Claude Code, Codex, Devin, Copilot. KeelSpec decides what merges. Its gate calls no model and belongs to no agent vendor, so it can check all of them.</p>
+  <div class="row"><a class="btn btn-primary" href="#">Get started</a><a class="btn btn-ghost" href="#">Run the playground</a></div>
+  <p class="install">or <code>pip install keelspec</code></p>
+
+  <div class="flow">
+    <div class="step"><small>01 · spec</small><b>FEAT-refunds</b><span class="st pass">● accepted</span></div>
+    <div class="step"><small>02 · agent</small><b>Pull request #212</b><span class="st pass">● built by any agent</span></div>
+    <div class="step"><small>03 · critics</small><b>5 refuting lenses</b><span class="st pass">● 0 open findings</span></div>
+    <div class="step gate"><small>04 · gate</small><b>keelspec merge-check</b><span class="st fail">● PAC-060 stale bundle</span></div>
+    <div class="step"><small>05 · human</small><b>Merge</b><span class="st wait">● waiting on the gate</span></div>
+  </div>
+</div></header>
+
+<section><div class="wrap">
+  <span class="kicker">How it works</span>
+  <h2>Spec. Any agent. Gate.</h2>
+  <p class="sub">KeelSpec owns the three things a builder should not own about its own work: the intent it is judged against, the check that judges it, and the record of what passed.</p>
+  <div class="grid3">
+    <div class="cell"><div class="ico">01</div><h3>The spec</h3><p>Typed product intent in your repo, validated as a graph and compiled into a committed bundle.</p></div>
+    <div class="cell"><div class="ico">02</div><h3>Any agent</h3><p>The builder is swappable. A pull request from any agent, or any person, meets the same gate.</p></div>
+    <div class="cell"><div class="ico">03</div><h3>The gate</h3><p>A deterministic check that calls no model, and a human who merges. Evidence you can verify later.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <span class="kicker">Works on top of</span>
+  <div class="logos"><span>Claude Code</span><span>Codex</span><span>Devin</span><span>Copilot</span><span>LangGraph</span><span>Mastra</span><span>GitHub Actions</span></div>
+</div></section>
+
+<footer><div class="wrap">© 2026 KeelSpec · Privacy · Terms — <em>Mockup B: engineering-grade</em></div></footer>
+</body>
+</html>
