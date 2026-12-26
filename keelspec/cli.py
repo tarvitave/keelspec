@@ -1210,6 +1210,14 @@ def main(argv: list[str] | None = None) -> int:
             print("merge-check: needs a person's review")
             for reason in reasons:
                 print(f"  - {reason}")
+        if not args.as_json:
+            for ev in info.get("evidence") or []:
+                line = f"  evidence {ev['id']}: {ev['result']} ({ev['reason']})"
+                trusted = (ev.get("trust") or {}).get("actions_app")
+                if trusted:
+                    line += ("\n    accepted from the GitHub Actions app on the team's word: "
+                             f"{trusted}")
+                print(line)
         return 0 if ok else 1
 
     if args.cmd == "kaizen":

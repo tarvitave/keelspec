@@ -30,6 +30,16 @@ Every result is bound to what it judged: a tree hash for anything run on the cha
 the commit for a SARIF file read in CI. The record holds ids, results, counts, rule
 ids and the team's own waiver reasons. It holds no finding message, file path or code
 snippet from a tool (I-8).
+
+A third kind, ``github_check``, reads a GitHub check run on the pull request's head
+commit (FEAT-github-check-evidence). It counts only when the GitHub App the source
+names by id wrote it: anyone with write access can create a check run under any name,
+but only an installed app can write one as itself. Commit statuses are never read,
+because a status does not record who wrote it. The GitHub Actions app needs the
+team's written reason (``trust_actions_app``), because a pull request's own workflow
+files run with a token that can write check runs as that app; every result accepted
+that way carries the reason. In the line it is ``pending``: a change that has not
+been pushed has no check runs.
 """
 from __future__ import annotations
 
@@ -39,11 +49,18 @@ import os
 import pathlib
 import subprocess
 import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from typing import Any
 
 from .checks import run_check
 
-KINDS = ("command", "sarif")
+KINDS = ("command", "sarif", "github_check")
+CONCLUSIONS = ("success", "neutral", "skipped")   # the only ones a source may accept
+ACTIONS_APP_ID = 15368                            # the GitHub Actions app
+POLL_SECONDS = 10.0                               # between reads of an unfinished run
 LEVELS = ("error", "warning", "note")
 FAIL_ON = ("error", "warning", "none")
 RANK = {"none": 0, "note": 1, "warning": 2, "error": 3}
@@ -69,6 +86,9 @@ def config_problems(delivery: Any) -> list[tuple[str, str, str]]:
         if src.kind == "command" and not (src.command or "").strip():
             out.append(("PAC-091", f"evidence source '{src.id}' (command) has no command",
                         f"{where}.command"))
+        if src.kind == "github_check":
+            out.extend(_check_problems(src, where))
+            continue
         if src.kind != "sarif":
             continue
         if not (src.path or "").strip():
@@ -98,6 +118,35 @@ def config_problems(delivery: Any) -> list[tuple[str, str, str]]:
     return out
 
 
+def _check_problems(src: Any, where: str) -> list[tuple[str, str, str]]:
+    out = []
+    if not isinstance(src.name, str) or not src.name.strip():
+        out.append(("PAC-091", f"evidence source '{src.id}' (github_check) has no check "
+                    "run name", f"{where}.name"))
+    app = src.app_id
+    if isinstance(app, bool) or not isinstance(app, int) or app <= 0:
+        out.append(("PAC-091", f"evidence source '{src.id}' (github_check) has app_id "
+                    f"{app!r}; give the numeric id of the GitHub App that writes the check "
+                    "run (an id never changes; a slug does when the app is renamed)",
+                    f"{where}.app_id"))
+    accept = src.accept
+    if not isinstance(accept, list) or not accept or \
+            any(not isinstance(c, str) or c not in CONCLUSIONS for c in accept):
+        out.append(("PAC-091", f"evidence source '{src.id}' has accept {accept!r}; list one "
+                    f"or more of: {', '.join(CONCLUSIONS)}", f"{where}.accept"))
+    if app == ACTIONS_APP_ID and not isinstance(app, bool) and \
+            not (isinstance(src.trust_actions_app, str) and src.trust_actions_app.strip()):
+        out.append(("PAC-092", f"evidence source '{src.id}' accepts check runs from the GitHub "
+                    f"Actions app (id {ACTIONS_APP_ID}). A pull request's own workflow files "
+                    "run with a token that can write check runs as that app, so the change "
+                    "could supply this evidence itself (NFR-evidence-not-supplied-by-the-"
+                    "change). Name the app that does the scan instead, or set "
+                    "trust_actions_app to the reason a pull request cannot change those "
+                    "workflows, such as the organisation ruleset that requires them",
+                    f"{where}.trust_actions_app"))
+    return out
+
+
 def required(delivery: Any, tier: Any) -> list[Any]:
     """The sources a tier requires, in the order the tier lists them."""
     if delivery is None or tier is None:
@@ -117,6 +166,8 @@ class EvidenceResult:
     counts: dict = dataclasses.field(default_factory=dict)
     rules: dict = dataclasses.field(default_factory=dict)   # counted rule id -> results
     waived: list = dataclasses.field(default_factory=list)
+    check: dict = dataclasses.field(default_factory=dict)   # github_check: run id, app, conclusion
+    trust: dict = dataclasses.field(default_factory=dict)   # an opt-in the result rests on
 
     def to_dict(self) -> dict:
         out = dataclasses.asdict(self)
@@ -287,6 +338,131 @@ def _ci_sarif(src: Any, root: pathlib.Path, product_dir: str) -> EvidenceResult:
     return read_sarif(data, src, head=head)
 
 
+# ── github_check ─────────────────────────────────────────────────────────────
+class _ApiError(Exception):
+    """A failure to read check runs, in KeelSpec's own words (never the response)."""
+
+
+def _trust(src: Any) -> dict:
+    if src.app_id == ACTIONS_APP_ID and (src.trust_actions_app or "").strip():
+        return {"actions_app": src.trust_actions_app.strip()}
+    return {}
+
+
+def pr_head(root: str | pathlib.Path) -> str | None:
+    """The pull request's head commit: from the ``pull_request`` event payload when
+    there is one, else ``HEAD``. Not the merge commit ``actions/checkout`` makes."""
+    event = os.environ.get("GITHUB_EVENT_PATH")
+    if event:
+        try:
+            data = json.loads(pathlib.Path(event).read_text(encoding="utf-8"))
+            sha = ((data.get("pull_request") or {}).get("head") or {}).get("sha")
+            if isinstance(sha, str) and sha:
+                return sha
+        except (OSError, ValueError, AttributeError):
+            pass
+    return _git(root, "rev-parse", "HEAD")
+
+
+def _get(url: str, token: str) -> tuple[Any, dict]:
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "keelspec"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8")), dict(resp.headers)
+    except urllib.error.HTTPError as exc:
+        headers = dict(exc.headers or {})
+        if exc.code == 429 or (exc.code == 403 and
+                               str(headers.get("X-RateLimit-Remaining", "")) == "0"):
+            raise _ApiError(f"rate limited by the GitHub API (HTTP {exc.code})") from None
+        raise _ApiError(f"the GitHub API refused the request (HTTP {exc.code}); the token "
+                        "needs checks: read on this repository") from None
+    except (urllib.error.URLError, OSError) as exc:
+        reason = getattr(exc, "reason", exc)
+        raise _ApiError(f"network error reaching the GitHub API: "
+                        f"{type(reason).__name__}") from None
+    except ValueError:
+        raise _ApiError("the GitHub API answered with something that is not JSON") from None
+
+
+def _check_runs(api: str, repo: str, sha: str, name: str, token: str) -> list[dict]:
+    """Every check run with ``name`` on ``sha``, all pages, every app."""
+    runs: list[dict] = []
+    for page in range(1, 51):                       # 5,000 runs is far past any real commit
+        query = urllib.parse.urlencode({"check_name": name, "filter": "all",
+                                        "per_page": 100, "page": page})
+        data, _ = _get(f"{api}/repos/{repo}/commits/{sha}/check-runs?{query}", token)
+        batch = data.get("check_runs") if isinstance(data, dict) else None
+        if not isinstance(batch, list):
+            raise _ApiError("the GitHub API answered without a list of check runs")
+        runs.extend(r for r in batch if isinstance(r, dict))
+        total = data.get("total_count")
+        if len(batch) < 100 or (isinstance(total, int) and len(runs) >= total):
+            break
+    return [r for r in runs if r.get("name") == name]
+
+
+def _github_check(src: Any, root: pathlib.Path, *, sleep=time.sleep,
+                  clock=time.monotonic) -> EvidenceResult:
+    res = EvidenceResult(src.id, "github_check", "fail", "", trust=_trust(src))
+    token = os.environ.get(src.token_env or "GITHUB_TOKEN") or ""
+    repo = os.environ.get("GITHUB_REPOSITORY") or ""
+    api = (os.environ.get("GITHUB_API_URL") or "https://api.github.com").rstrip("/")
+    sha = pr_head(root)
+    if not sha:
+        res.reason = "unbound: there is no pull request head commit and no git HEAD"
+        return res
+    res.bound = {"commit": sha}
+    if not token:
+        res.reason = f"no token: {src.token_env} is not set (it needs checks: read)"
+        return res
+    if "/" not in repo:
+        res.reason = "no repository: GITHUB_REPOSITORY is not set to owner/name"
+        return res
+    if not api.startswith(("https://", "http://")):
+        res.reason = "GITHUB_API_URL is not an http(s) address"
+        return res
+    deadline = clock() + max(0, int(src.timeout or 0))
+    while True:
+        try:
+            runs = _check_runs(api, repo, sha, str(src.name), token)
+        except _ApiError as exc:
+            res.reason = str(exc)
+            return res
+        ours = [r for r in runs if (r.get("app") or {}).get("id") == src.app_id]
+        others = len(runs) - len(ours)
+        unfinished = [r for r in ours if r.get("status") != "completed"]
+        if ours and not unfinished:
+            break
+        if clock() >= deadline:
+            seen = (f"; {others} check run(s) named '{src.name}' from other apps were seen "
+                    "and ignored" if others else "")
+            if not ours:
+                res.reason = (f"no check run named '{src.name}' from app {src.app_id} on "
+                              f"commit {sha[:12]} within {src.timeout}s{seen}")
+            else:
+                res.reason = (f"the check run '{src.name}' from app {src.app_id} did not "
+                              f"complete within {src.timeout}s{seen}")
+            return res
+        sleep(POLL_SECONDS)
+    latest = max(ours, key=lambda r: (str(r.get("completed_at") or ""), int(r.get("id") or 0)))
+    app = latest.get("app") or {}
+    conclusion = str(latest.get("conclusion") or "")
+    res.check = {"id": latest.get("id"), "app_id": app.get("id"),
+                 "app_slug": str(app.get("slug") or ""), "conclusion": conclusion}
+    seen = (f"; {others} same-name check run(s) from other apps ignored" if others else "")
+    if conclusion in (src.accept or []):
+        res.result = "pass"
+        res.reason = f"{conclusion} (check run {latest.get('id')} by " \
+                     f"{app.get('slug') or app.get('id')}){seen}"
+    else:
+        res.reason = (f"conclusion {conclusion or 'none'} is not in accept "
+                      f"[{', '.join(src.accept or [])}] (check run {latest.get('id')} by "
+                      f"{app.get('slug') or app.get('id')}){seen}")
+    return res
+
+
 def evaluate(sources: list[Any], cwd: str | pathlib.Path, *, mode: str,
              product_dir: str = "product") -> list[EvidenceResult]:
     """Every required source, judged where the change is. ``mode`` is ``line`` (the
@@ -303,6 +479,13 @@ def evaluate(sources: list[Any], cwd: str | pathlib.Path, *, mode: str,
         elif src.kind == "sarif":
             out.append(EvidenceResult(src.id, "sarif", "pending",
                                       "read in CI by keelspec merge-check"))
+        elif src.kind == "github_check" and mode == "ci":
+            out.append(_github_check(src, cwd))
+        elif src.kind == "github_check":
+            out.append(EvidenceResult(src.id, "github_check", "pending",
+                                      "a GitHub check run, read in CI by keelspec "
+                                      "merge-check once the change is pushed",
+                                      trust=_trust(src)))
         else:
             out.append(EvidenceResult(src.id, str(src.kind), "fail",
                                       f"unknown kind '{src.kind}'"))
