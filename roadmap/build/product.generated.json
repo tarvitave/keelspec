@@ -1,6 +1,36 @@
 {
   "features": [
     {
+      "_file": "product/features/FEAT-approval-summary.md",
+      "acceptance": [
+        "A TOOL- operation may list `approval_summary`: the names of input arguments a person deciding an approval may see, such as `[pet_id, amount]`. An operation without one shows no arguments, as today. Nothing is shown by default.",
+        "Each listed name must be a property in the operation's `input_schema` whose type is `string`, `integer`, `number` or `boolean`, or which has an `enum`. A name that is not there, or whose type is an object or an array, is a validation error with a new code, PAC-093, which names the tool, operation and argument.",
+        "When a call needs approval, the request stores a `summary`: the listed arguments with the values the call was made with, and the names of the arguments it does not show. A string is cut to 80 characters and marked as cut. An argument listed but not supplied is shown as absent, never as an empty value.",
+        "The summary is masked by the same redaction as a result. A listed argument tagged in the operation's `fields` with a data class that a redact policy covers for that call is shown as `[REDACTED:<class>]`. The approver never sees more than the agent's own policies would show the agent.",
+        "The summary is built from the same arguments as the call's digest, at the moment the request is written. The gateway runs an approved call only when its digest matches, and `keelspec run --resume` runs the call it stored, so the values a person approved are the values that run. Changing the summary after the request is written does not change what runs: `keelspec approvals approve` refuses a request whose stored summary no longer matches the hash the request recorded when it was written.",
+        "`keelspec approvals list`, `keelspec ui` and the gateway's `awaiting_approval` reply show the summary beside the tool, operation, policies and roles, and say which arguments are not shown.",
+        "It works the same for approvals from `keelspec run` and from `keelspec gateway`.",
+        "The summary is the only argument content in an approval file, and only for arguments a TOOL- file lists, so the list is reviewed in a pull request like any other change to the tool. Run records still hold no arguments or results (I-8).",
+        "`keelspec validate` warns, with a new code PAC-094, when a `require_approval` policy covers a `money` operation that lists no `approval_summary`: approvers of that call can see nothing about it.",
+        "The pet store's `record_adoption` lists `approval_summary: [pet_id]`, and `refund_fee` lists `[adoption_id]`. The course and `docs/gateway.md` no longer tell approvers to look elsewhere for the call; they explain what the list shows and why the adopter's name and email are not on it.",
+        "Tests cover a shown argument, a masked one, an unlisted one, a cut string, an absent argument, each PAC-093 case, the PAC-094 warning, a summary edited after the request was written, and both the run and gateway paths."
+      ],
+      "body": "**The gap.** An approval request says which tool, operation, policies and roles are\ninvolved, but not the call's arguments. The approver can see that the helper wants to\nrecord an adoption and charge a fee, but not which pet, or how much a refund would\npay. `docs/gateway.md` tells teams to approve money operations only where the\napprover can see the call some other way. That is the gateway's one open caveat.\n\n**Why an allowlist, not redaction alone.** Approval files are meant to be committed:\nthe commit that fills in `approved_by` is the signature. Whatever an approver sees is\nstored in git. Redaction masks only fields someone tagged, so an untagged argument\nwould land in git by default. An explicit list, kept in the TOOL- file and changed by\npull request, means nothing is stored that the tool's owner did not choose to show.\nRedaction still applies on top, so a listed field tagged `pii` stays masked when the\nagent's policies say so.\n\n**What it can claim.** That the approver saw the listed arguments of this exact call,\nmasked as the agent's policies require. Not that those arguments are enough to decide\nwell: the tool's owner chooses the list.\n\n**Out of scope.** Showing the conversation or the prompt behind the call, nested\nobjects and lists, Slack and other approval channels (their own feature, which will\nshow the same summary), and roles.\n\n**Open questions.**\n\n1. Should arguments be taggable by data class separately from result fields\n   (`input_fields`)? The draft reuses `fields`, which tags results, and relies on the\n   list for anything untagged.\n2. Is PAC-094 a warning, as drafted, or an error for `money` operations?\n3. Is 80 characters the right cut for strings?",
+      "customer_impact": "high",
+      "data": "pii",
+      "id": "FEAT-approval-summary",
+      "nfrs": [
+        "NFR-gateway-not-bypassable-by-claim"
+      ],
+      "outcome": "OUT-governed-agents-reach-production",
+      "owner": null,
+      "reversible": true,
+      "rollback": null,
+      "runbook": null,
+      "status": "idea",
+      "title": "An approval request shows the arguments the tool's owner names, and nothing else"
+    },
+    {
       "_file": "product/features/FEAT-async-builder-adapters.md",
       "acceptance": [
         "Devin and Copilot coding agent run as asynchronous adapters: open the task, wait with a timeout for the branch or PR, fetch its diff, and abstain cleanly on timeout.",
