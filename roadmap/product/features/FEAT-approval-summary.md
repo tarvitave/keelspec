@@ -1,7 +1,7 @@
 ---
 id: FEAT-approval-summary
 title: "An approval request shows the arguments the tool's owner names, and nothing else"
-status: idea
+status: shipped
 outcome: OUT-governed-agents-reach-production
 nfrs: [NFR-gateway-not-bypassable-by-claim]
 customer_impact: high

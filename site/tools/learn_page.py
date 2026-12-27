@@ -356,6 +356,11 @@ no approval (PAC-083), and four scenarios describe paths that no longer exist
 <h2>See it</h2>
 <p><code>keelspec ui</code> opens a local page with this workflow drawn as a diagram, an
 approvals inbox, the run records and the inventory.</p>
+<p>In the inbox, the manager sees which pet the adoption is for, because
+<code>TOOL-adoptions</code> lists <code>approval_summary: [pet_id]</code>. The adopter's
+name and email are not on the list: an approval file is committed to git, so only what
+the tool's owner chose to show is stored there. The inbox says which arguments it is
+not showing.</p>
 
 <h2>Try it yourself</h2>
 <ol>

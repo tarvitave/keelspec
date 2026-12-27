@@ -77,6 +77,12 @@ no approval (PAC-083), and four scenarios describe paths that no longer exist
 `keelspec ui` opens a local page with this workflow drawn as a diagram, an
 approvals inbox, the run records and the inventory.
 
+In the inbox, the manager sees which pet the adoption is for, because
+`TOOL-adoptions` lists `approval_summary: [pet_id]`. The adopter's
+name and email are not on the list: an approval file is committed to git, so only what
+the tool's owner chose to show is stored there. The inbox says which arguments it is
+not showing.
+
 ## Try it yourself
 
 1. Lower the fee limit in `fee-check` to 10000 ($100.00). Predict which

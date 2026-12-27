@@ -665,7 +665,7 @@
   "tools": [
     {
       "_file": "product/tools/TOOL-adoptions.md",
-      "body": "`record_adoption` charges a fee and `refund_fee` pays one back; the policies decide\nwho may do either. The adopter's name and email are tagged `pii`, so\nPOL-adopter-privacy masks them in what the helper sees.",
+      "body": "`record_adoption` charges a fee and `refund_fee` pays one back; the policies decide\nwho may do either. The adopter's name and email are tagged `pii`, so\nPOL-adopter-privacy masks them in what the helper sees. `input_fields` tags the same\ntwo arguments on the way in.\n\n`approval_summary` is what a person deciding an approval sees of the call: which pet\nis being adopted, or which adoption is being refunded. The adopter's name and email\nare left off the list on purpose, because an approval file is committed to git.",
       "data_classes": [
         "pii",
         "financial"
@@ -674,10 +674,17 @@
       "max_result_bytes": 65536,
       "operations": [
         {
+          "approval_summary": [
+            "pet_id"
+          ],
           "description": "Record an adoption and charge its fee. Amounts are integer minor units.",
           "fields": {
             "adopter.email": "pii",
             "adopter.name": "pii"
+          },
+          "input_fields": {
+            "adopter_email": "pii",
+            "adopter_name": "pii"
           },
           "input_schema": {
             "properties": {
@@ -702,6 +709,9 @@
           "side_effects": "money"
         },
         {
+          "approval_summary": [
+            "adoption_id"
+          ],
           "description": "Refund an adoption's fee in full.",
           "input_schema": {
             "properties": {

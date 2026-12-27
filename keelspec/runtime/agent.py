@@ -321,7 +321,11 @@ class _Run:
                             T.KS_OUTCOME: "awaiting_approval"}):
                         approvals.request(self.root, self.run_id, self.agent["id"], step.step,
                                           call["tool_id"], call["operation"],
-                                          decision.policy_ids, decision.approvers)
+                                          decision.policy_ids, decision.approvers,
+                                          approvals.summarize(
+                                              self.ap.tools.get(call["tool_id"]) or {},
+                                              call["operation"], call["args"],
+                                              decision.redact_classes))
                     self.pending = [{**call, "step": step.step,
                                      "redact_classes": list(decision.redact_classes)}] + \
                         [{**c, "step": None, "redact_classes": []} for c in queue[i + 1:]]

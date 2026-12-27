@@ -150,9 +150,15 @@
         el("dt", { text: isWorkflow ? "Workflow" : "Agent" }), el("dd", { text: r.agent_id || "" }),
         el("dt", { text: "Step" }), el("dd", { text: r.step }),
         el("dt", { text: "Policies" }), el("dd", { text: (r.policy_ids || []).join(", ") || "the workflow's human step" }),
-        el("dt", { text: "May approve" }), el("dd", { text: (r.approvers || []).join(", ") || "anyone" })]),
-      el("p", { class: "muted", text: "KeelSpec records hold no content, so the call's " +
-        "arguments are not shown here. Check the case in your own system before you sign." }),
+        el("dt", { text: "May approve" }), el("dd", { text: (r.approvers || []).join(", ") || "anyone" }),
+        r.summary_text ? el("dt", { text: "Arguments" }) : null,
+        r.summary_text ? el("dd", { text: r.summary_text }) : null]),
+      el("p", { class: "muted", text: r.summary_text
+        ? "Only the arguments " + r.tool_id + " lists for approvers are shown, masked as the " +
+          "agent's policies require. Anything else about the case, check in your own system."
+        : "KeelSpec records hold no content, and " + (isWorkflow ? "this step" : r.tool_id) +
+          " lists no arguments for approvers, so none are shown here. Check the case in your " +
+          "own system before you sign." }),
       CAN_DECIDE ? el("div", { class: "row" }, [
         el("button", { class: "primary", type: "button", text: "Approve",
           onclick: function () { decide("approve"); } }),

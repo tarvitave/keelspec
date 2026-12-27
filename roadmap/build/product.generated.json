@@ -28,7 +28,7 @@
       "reversible": true,
       "rollback": null,
       "runbook": null,
-      "status": "idea",
+      "status": "shipped",
       "title": "An approval request shows the arguments the tool's owner names, and nothing else"
     },
     {

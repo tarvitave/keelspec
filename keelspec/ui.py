@@ -166,6 +166,9 @@ class Product:
             every = approvals.all_requests(self.root)
         except (OSError, ValueError, KeyError) as exc:
             return {"error": f"cannot read approvals: {exc}", "pending": [], "decided": []}
+        for r in every:
+            if r.get("summary"):
+                r["summary_text"] = approvals.summary_text(r["summary"])
         pending = [r for r in every if r.get("status") == "pending"]
         decided = sorted((r for r in every if r.get("status") != "pending"),
                          key=lambda r: str(r.get("approved_at") or ""), reverse=True)[:50]

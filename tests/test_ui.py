@@ -12,6 +12,7 @@ import pytest
 
 from keelspec.cli import _build_parser
 from keelspec.config import load_config
+from keelspec.runtime import approvals
 from keelspec.runtime.bundle import load_bundle
 from keelspec.runtime.fixtures import FixtureExecutor
 from keelspec.runtime.router_client import RuntimeSettings
@@ -207,3 +208,12 @@ def test_the_line_page_reads_the_ledger_and_orchestrator_runs(product, project):
     assert out["awaiting_review"] == ["FEAT-y"]
     row = out["runs"][0]
     assert row["route"] == "ai" and row["lines"] == 4 and row["approver"] == "tiny"
+
+
+def test_the_inbox_shows_the_arguments_a_tool_lists(product, project):
+    """FEAT-approval-summary: a request with a summary carries a line for people."""
+    approvals.request(project, "RUN-summary", "AGENT-payment-exceptions", 1,
+                      "TOOL-case-management", "release_funds", ["POL-x"], ["ops"],
+                      {"shown": {"case_id": "88121", "amount_minor": 500}})
+    req = next(r for r in product.approvals()["pending"] if r["run_id"] == "RUN-summary")
+    assert req["summary_text"] == "case_id=88121, amount_minor=500"

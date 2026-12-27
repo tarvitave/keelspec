@@ -47,6 +47,13 @@ class Clock:
         return self.now
 
 
+@pytest.fixture(autouse=True)
+def _key(monkeypatch):
+    """The gateways here are given b"test-key"; approving checks a request's summary
+    with the key the process finds, so it must find the same one."""
+    monkeypatch.setenv(G.KEY_ENV, "test-key")
+
+
 @pytest.fixture
 def shop(tmp_path):
     """A fresh copy of the pet store, its servers reset."""
@@ -126,6 +133,9 @@ def test_a_call_that_needs_approval_waits_runs_once_when_approved_and_is_masked(
     assert req["run_id"] == FILE and req["status"] == "pending"
     assert req["digest"].startswith("hmac-sha256:")
     assert "sam@example.com" not in json.dumps(approvals.read(shop, FILE))
+    # The approver sees which pet, and is told what is left out (FEAT-approval-summary).
+    assert first["summary"] == req["summary"] == {
+        "shown": {"pet_id": "P-101"}, "not_shown": ["adopter_email", "adopter_name"]}
 
     _sign(shop, 1)
     ran = gw.call("TOOL-adoptions__record_adoption", ADOPT)

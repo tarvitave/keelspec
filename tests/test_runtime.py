@@ -252,7 +252,10 @@ def test_approval_pauses_the_run_and_resume_completes_it(project):
     req = approvals.read(project, first.run_id)["requests"][0]
     assert (req["operation"], req["status"], req["approvers"]) == \
         ("propose_repair", "pending", ["payments-ops-lead"])
-    assert "125000" not in json.dumps(req)                 # args stay out of the request file
+    # Only the arguments TOOL-case-management lists in approval_summary are stored.
+    assert req["summary"]["shown"] == {"case_id": "88121", "amount_minor": 125000}
+    assert req["summary"]["absent"] == ["field", "new_value"]
+    assert req["summary_digest"].startswith("hmac-sha256:")
 
     with pytest.raises(ApprovalPending):
         _run(project, FakeRouter(), resume=first.run_id)

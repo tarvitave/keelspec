@@ -667,7 +667,7 @@
   "tools": [
     {
       "_file": "product/tools/TOOL-case-management.md",
-      "body": "The exceptions queue. `propose_repair` changes a value-bearing instruction and\n`release_funds` moves money; the policies decide who may do either.",
+      "body": "The exceptions queue. `propose_repair` changes a value-bearing instruction and\n`release_funds` moves money; the policies decide who may do either. Both list their\narguments in `approval_summary`, so the person approving sees which case, which field\nand how much.",
       "data_classes": [
         "pii",
         "financial"
@@ -716,6 +716,12 @@
           "side_effects": "write"
         },
         {
+          "approval_summary": [
+            "case_id",
+            "field",
+            "new_value",
+            "amount_minor"
+          ],
           "description": "Propose a corrected payment for approval. Amounts are integer minor units.",
           "input_schema": {
             "properties": {
@@ -744,6 +750,10 @@
           "side_effects": "money"
         },
         {
+          "approval_summary": [
+            "case_id",
+            "amount_minor"
+          ],
           "description": "Release held funds for a case.",
           "input_schema": {
             "properties": {

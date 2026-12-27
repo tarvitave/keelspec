@@ -15,7 +15,7 @@ keelspec ui --host 0.0.0.0     # a shared, read-only view on a trusted network
 | page | what is on it |
 |---|---|
 | Overview | what the gate says now (the same check as CI), approvals waiting, runs, agents |
-| Approvals | every pending request: run, agent or workflow, step, operation, the policies that asked for a person, who may approve. Approve or Reject, signed with your name. Recently decided requests below. |
+| Approvals | every pending request: run, agent or workflow, step, operation, the policies that asked for a person, who may approve, and the arguments the tool lists in `approval_summary` (see [the gateway docs](gateway.md#what-the-approver-sees)). Approve or Reject, signed with your name. Recently decided requests below. |
 | Line | the ledger `keelspec line` keeps, and every orchestrator run: status, tier, who must approve it (AI approver or a person, with the reasons), change size, escalation rules hit, checks and kept artifacts |
 | Workflows | each workflow as declared, step by step, with its routes. Steps that move money are marked red, with the reason. |
 | Runs | every workflow run and agent run on this machine, newest first. A workflow run shows its route on the diagram, its steps, and each agent run inside it with every policy decision. |
@@ -48,8 +48,5 @@ keelspec ui --host 0.0.0.0     # a shared, read-only view on a trusted network
 
 ## Not yet
 
-- The arguments of a call waiting for approval are not shown, because run records
-  hold no content (I-8). Check the case in your own system before you sign. A
-  redacted summary attached to the approval request is a possible next step.
 - Sign-in, roles and a hosted, multi-user version. For now, approvers on a shared
   machine identify themselves by name, as with the CLI.

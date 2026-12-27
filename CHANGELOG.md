@@ -15,7 +15,7 @@ before anything uses it:
 
 | block | owner |
 |---|---|
-| `PAC-000` to `PAC-099` | the core library (`07x` agents, `08x` workflows, `09x` required evidence) |
+| `PAC-000` to `PAC-099` | the core library (`07x` agents, `08x` workflows, `090`–`092` required evidence, `093`–`094` approval summaries) |
 | `PAC-100` to `PAC-899` | official plugin packs, one block of a hundred each, assigned in `keelspec/diagnostics.py` (`BLOCKS`) before the pack's first release |
 | `PAC-900` to `PAC-999` | your project's own checks, registered with `register()`; no official code will use them |
 
@@ -23,6 +23,39 @@ A pack never ships a code outside its block, so two packs can never collide.
 `keelspec.diagnostics.block_of("PAC-123")` says who owns a number.
 
 ## [Unreleased]
+
+### Added
+
+- **Approval summaries.** A TOOL- operation may list `approval_summary`: the input
+  arguments a person deciding an approval may see. The request stores those values
+  for this exact call, cuts strings to 80 characters, names the arguments it leaves
+  out, and shows a listed argument as absent when the call did not supply it. Nothing
+  is shown by default, and only scalars may be listed.
+- **`input_fields`** tags an operation's input arguments by data class, the way
+  `fields` tags its result. A listed argument whose class a redact policy covers for
+  the agent is shown as `[REDACTED:<class>]`.
+- The summary is sealed with a keyed digest when the request is written (the
+  gateway's key: `KEELSPEC_GATEWAY_KEY` or `.keelspec/gateway.key`), and `keelspec
+  approvals approve` refuses a request whose summary was edited.
+- `keelspec approvals list`, the `keelspec ui` inbox and the gateway's
+  `awaiting_approval` reply show the summary, for runs and for the gateway alike.
+- **PAC-093** (error): a malformed `approval_summary` or `input_fields`: an argument
+  the input schema does not declare, one that is not a scalar, or a data class the
+  tool does not declare.
+- **PAC-094** (warning): a `require_approval` policy covers a `money` operation that
+  lists no `approval_summary`, so its approvers see nothing of the call.
+- The pet store lists `pet_id` for `record_adoption` and `adoption_id` for
+  `refund_fee`, and tags the adopter's name and email `pii`; the payments example
+  lists the case, field, new value and amount. `docs/gateway.md` explains what the
+  approver sees, replacing the caveat that approvers could not see the call.
+
+### Changed
+
+- An approval file now holds the listed arguments of a call (only those), where it
+  held none before. Run records still hold no arguments or results (I-8).
+- The approvals key functions moved from `keelspec.runtime.gateway` to
+  `keelspec.runtime.approvals`; the gateway still re-exports `KEY_ENV`, `load_key`
+  and `key_file_exposed`.
 
 ## [1.5.0] - 2026-12-25
 
