@@ -30,6 +30,7 @@ operations:
         new_value: {type: string}
         amount_minor: {type: integer}
       required: [case_id, field, new_value, amount_minor]
+    approval_summary: [case_id, field, new_value, amount_minor]
   - name: release_funds
     side_effects: money
     description: Release held funds for a case.
@@ -37,6 +38,7 @@ operations:
       type: object
       properties: {case_id: {type: string}, amount_minor: {type: integer}}
       required: [case_id, amount_minor]
+    approval_summary: [case_id, amount_minor]
 data_classes: [pii, financial]
 timeout_seconds: 10
 max_result_bytes: 65536
@@ -44,4 +46,6 @@ owner: payments-ops
 status: building
 ---
 The exceptions queue. `propose_repair` changes a value-bearing instruction and
-`release_funds` moves money; the policies decide who may do either.
+`release_funds` moves money; the policies decide who may do either. Both list their
+arguments in `approval_summary`, so the person approving sees which case, which field
+and how much.

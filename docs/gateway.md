@@ -54,6 +54,14 @@ keelspec approvals list
 keelspec approvals approve gateway-AGENT-adoption-helper 1 --by "Dana Ops"
 ```
 
+`keelspec approvals list` prints what the approver may see of the call beside the
+tool, operation, policies and roles:
+
+```
+gateway-AGENT-adoption-helper  step 1  TOOL-adoptions.record_adoption  pending
+    arguments: pet_id=P-7; not shown: adopter_email, adopter_name
+```
+
 Then the client makes the same call again, and it runs.
 
 - **An approval covers one call:** the same tool, operation and arguments, made once,
@@ -66,16 +74,48 @@ Then the client makes the same call again, and it runs.
 - **An approved call that times out is not retried.** The approval counts as used
   and its `outcome` is `unknown`: a payment may or may not have gone through, and
   someone should check before approving another.
-- **The request holds no arguments.** It stores an HMAC-SHA256 digest of the call,
-  keyed with `KEELSPEC_GATEWAY_KEY`, or with `.keelspec/gateway.key`, which the first
-  gateway creates. Keep that file out of git (the gateway warns if git would commit
-  it).
+- **The request holds only the arguments the tool lists.** It stores an HMAC-SHA256
+  digest of the call, keyed with `KEELSPEC_GATEWAY_KEY`, or with
+  `.keelspec/gateway.key`, which the first gateway creates. Keep that file out of git
+  (the gateway warns if git would commit it).
 
-**A limit to know about.** An approval request shows the tool, the operation, the
-policies and the roles, but not the arguments, so the approver can't yet see which
-pet or how much from KeelSpec alone. Until the redacted approval summary on the
-backlog is built, approve money operations only where the approver can see the call
-some other way, such as in the system the agent is acting for.
+## What the approver sees
+
+An approval file is meant to be committed, so whatever an approver sees ends up in
+git. That is why nothing is shown by default. The tool's owner lists, per operation,
+the arguments a person deciding may see:
+
+```yaml
+  - name: record_adoption
+    side_effects: money
+    input_schema:
+      type: object
+      properties: {pet_id: {type: string}, adopter_name: {type: string}, adopter_email: {type: string}}
+    input_fields: {adopter_name: pii, adopter_email: pii}
+    approval_summary: [pet_id]
+```
+
+- **Only listed arguments are stored**, with the values of this exact call. The
+  summary also names the arguments it does not show, so the approver knows what is
+  missing. A listed argument the call left out is shown as absent.
+- **Only scalars may be listed:** strings, integers, numbers, booleans and enums.
+  Strings are cut to 80 characters and marked as cut. Anything else is a PAC-093
+  error, and so is an `input_fields` tag for an argument the schema does not declare
+  or a class the tool does not declare.
+- **Redaction applies on top.** A listed argument tagged in `input_fields` with a
+  class a redact policy covers for that agent is shown as `[REDACTED:<class>]`. The
+  approver never sees more than the agent's policies would show the agent.
+- **An edited summary is refused.** The summary is sealed with a keyed digest when the
+  request is written. `keelspec approvals approve` refuses a request whose summary no
+  longer matches, and what runs is always the call that asked, matched by its digest.
+- **The list is reviewed like code.** It lives in the TOOL- file, so changing what
+  approvers see is a pull request.
+
+The pet store lists `pet_id` and `adoption_id`. It leaves the adopter's name and email
+off the list on purpose: the manager needs to know which pet, and the approval file
+should not carry personal data into git. `keelspec validate` warns with PAC-094 when a
+money operation that needs approval lists no `approval_summary`, because its approvers
+would see nothing about the call.
 
 ## Records
 

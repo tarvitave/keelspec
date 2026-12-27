@@ -94,7 +94,7 @@ def summarize(tool: dict, operation: str, args: Any, redact_classes=()) -> dict 
     listed = [str(a) for a in (op.get("approval_summary") or []) if isinstance(a, str)]
     if not listed:
         return None
-    props = list(((op.get("input_schema") or {}).get("properties") or {}))
+    props = list((op.get("input_schema") or {}).get("properties") or {})
     tags = op.get("input_fields") if isinstance(op.get("input_fields"), dict) else {}
     args = args if isinstance(args, dict) else {}
     shown: dict[str, Any] = {}

@@ -41,7 +41,6 @@ import datetime
 import hashlib
 import hmac
 import json
-import os
 import pathlib
 import sys
 import threading
@@ -52,10 +51,10 @@ from typing import Any
 
 from . import approvals, records
 from .agent import DEFAULT_MAX_RESULT_BYTES
+from .approvals import KEY_ENV, key_file_exposed, load_key  # noqa: F401 (re-exported)
 from .fixtures import ToolError
 from .policy import AgentPolicies, evaluate, offered_operations
 from .records import RunRecord, StepRecord
-from .approvals import KEY_ENV, key_file_exposed, load_key  # noqa: F401 (re-exported)
 from .redact import redact
 from .router_client import parse_tool_name, tool_name
 
