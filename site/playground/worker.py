@@ -119,6 +119,13 @@ def clamp(bundle: dict) -> str | None:
             value = budgets.get(key)
             budgets[key] = ceiling if not isinstance(value, (int, float)) else min(value, ceiling)
         agent["budgets"] = budgets
+        # The playground's data is synthetic and no money can move, so a live run is
+        # not critical work. A high-criticality agent makes FifeRouter pin the call
+        # to in-infrastructure models, and it has none serving yet, so every such
+        # call would fail. The visitor's spec keeps its criticality; only the live
+        # run is sent as non-critical, and the page says so.
+        if agent.get("criticality") == "high":
+            agent["criticality"] = "medium"
     wf = next((w for w in bundle.get("workflows", []) if w["id"] == WORKFLOW), None)
     if wf is None:
         return f"there is no {WORKFLOW} to run"
