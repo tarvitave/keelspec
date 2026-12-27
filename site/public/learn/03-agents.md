@@ -1,9 +1,9 @@
 ---
-title: Lesson 3: An AI agent, its tools and its policies — Learn KeelSpec
+title: Lesson 3: An AI agent, its tools and policies — Learn KeelSpec
 description: The adoption helper, the two MCP tools it may call, and the policies that decide every call before it runs.
 url: https://keelspec.com/learn/03-agents.html
 ---
-# An AI agent, its tools and its policies
+# An AI agent, its tools and policies
 
 The adoption helper, the two MCP tools it may call, and the policies that decide every call before it runs.
 

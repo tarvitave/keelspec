@@ -1,9 +1,9 @@
 ---
-title: Lesson 6: The factory line: an AI agent changes the code — Learn KeelSpec
+title: Lesson 6: The factory line: agents change code — Learn KeelSpec
 description: Run two ready features down the line: a coding agent writes each change, critics and the app's tests check it, and the gate decides who must approve.
 url: https://keelspec.com/learn/06-factory.html
 ---
-# The factory line: an AI agent changes the code
+# The factory line: agents change code
 
 Run two ready features down the line: a coding agent writes each change, critics and the app's tests check it, and the gate decides who must approve.
 

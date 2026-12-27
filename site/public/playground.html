@@ -4,24 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Playground: run KeelSpec live — KeelSpec</title>
-<meta name="description" content="Edit the policies, agent and workflow of a governed payments process, validate and simulate them, then run it against real MCP tool servers and a real model, and decide the approval yourself.">
+<meta name="description" content="Edit a governed payments process, validate and simulate it, then run it against real MCP tool servers and a real model, and decide the approval yourself.">
 <link rel="canonical" href="https://keelspec.com/playground.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Playground: run KeelSpec live — KeelSpec">
-<meta property="og:description" content="Edit the policies, agent and workflow of a governed payments process, validate and simulate them, then run it against real MCP tool servers and a real model, and decide the approval yourself.">
+<meta property="og:description" content="Edit a governed payments process, validate and simulate it, then run it against real MCP tool servers and a real model, and decide the approval yourself.">
 <meta property="og:url" content="https://keelspec.com/playground.html">
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:image" content="https://keelspec.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23191919'/><path d='M10.5 21.5 L17 28 L29.5 12.5' fill='none' stroke='%23fbcc00' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10.5' cy='21.5' r='3.6' fill='%23fff'/><circle cx='29.5' cy='12.5' r='3.6' fill='%2300b67a'/></svg>">
-<link rel="stylesheet" href="/styles.css?v=f9c77a8a25">
-<link rel="stylesheet" href="/blog.css?v=284af70622">
+<link rel="stylesheet" href="/styles.css?v=98d14703de">
+<link rel="stylesheet" href="/blog.css?v=a5d9d88adf">
 
 <style>
 .pg-hero { padding-block: clamp(3rem, 6vw, 4.5rem) 1.5rem; }
 .pg-hero h1 { font-family: var(--display); font-size: clamp(2.4rem, 5vw, 3.6rem);
-  line-height: 1.02; text-transform: uppercase; margin: .6rem 0 1rem; }
+  line-height: 1.08; margin: .6rem 0 1rem; }
 .pg-hero .lede { max-width: 44rem; font-size: 1.15rem; }
 .pg-steps { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; padding: 0;
   list-style: none; }
@@ -30,7 +30,7 @@
 .pg-steps li b { color: var(--muted); margin-right: .35rem; }
 .pg-panel { border: var(--bd); border-radius: var(--r); background: var(--paper);
   box-shadow: var(--sh); padding: clamp(1rem, 2.4vw, 1.6rem); margin-bottom: 2rem; }
-.pg-panel h2 { font-family: var(--display); text-transform: uppercase; font-size: 1.6rem;
+.pg-panel h2 { font-family: var(--display); font-size: 1.45rem;
   margin: 0 0 .3rem; }
 .pg-panel > p.pg-intro { color: var(--muted); margin: 0 0 1rem; max-width: 52rem; }
 .pg-grid { display: grid; grid-template-columns: 16rem 1fr; gap: 1.2rem; }
@@ -73,10 +73,10 @@
   border: var(--bd-thin); border-radius: var(--r-sm); padding: .55rem .7rem;
   background: var(--paper); }
 .pg-step.walked { background: #eafaf3; border-color: var(--green); }
-.pg-step.current { background: var(--cream); border-color: var(--ink); box-shadow: var(--sh-sm); }
+.pg-step.current { background: var(--cream); border-color: var(--yellow); box-shadow: var(--sh-sm); }
 .pg-step.money { border-left: 8px solid var(--red); }
 .pg-kind { display: inline-block; font: 700 .72rem var(--mono); text-transform: uppercase;
-  letter-spacing: .05em; padding: .15rem .45rem; border-radius: 6px; border: 2px solid var(--ink);
+  letter-spacing: .05em; padding: .15rem .45rem; border-radius: 6px; border: 1px solid rgba(25,25,25,.15);
   text-align: center; background: #fff; }
 .k-agent .pg-kind { background: var(--purple); }
 .k-decision .pg-kind { background: var(--blue); color: #fff; }
@@ -95,7 +95,7 @@
 .pg-legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .82rem; color: var(--muted);
   margin: 0 0 .8rem; }
 .pg-legend span::before { content: ""; display: inline-block; width: .8rem; height: .8rem;
-  border-radius: 3px; margin-right: .35rem; vertical-align: -1px; border: 2px solid var(--ink); }
+  border-radius: 3px; margin-right: .35rem; vertical-align: -1px; border: 1px solid rgba(25,25,25,.15); }
 .pg-legend .l-walked::before { background: #eafaf3; border-color: var(--green); }
 .pg-legend .l-current::before { background: var(--cream); }
 .pg-legend .l-money::before { background: var(--red); border-color: var(--red); }
@@ -154,7 +154,7 @@
 .pg-feat h3 { font: 700 .95rem var(--mono); margin: 0 0 .15rem; overflow-wrap: anywhere; }
 .pg-feat ul { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .88rem; }
 .pg-badge { display: inline-block; font: 700 .72rem var(--mono); text-transform: uppercase;
-  letter-spacing: .05em; padding: .15rem .5rem; border-radius: 6px; border: 2px solid var(--ink);
+  letter-spacing: .05em; padding: .15rem .5rem; border-radius: 6px; border: 1px solid rgba(25,25,25,.15);
   margin: .35rem 0 0; background: var(--cream); }
 .pg-feat.ai .pg-badge { background: var(--green); color: #fff; }
 .pg-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow: auto;

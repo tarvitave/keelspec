@@ -224,7 +224,7 @@ meaning, so CI scripts and dashboards can rely on it.</p>
 })
 
 LESSONS.append({
-    "slug": "03-agents", "title": "An AI agent, its tools and its policies", "minutes": 20,
+    "slug": "03-agents", "title": "An AI agent, its tools and policies", "minutes": 20,
     "summary": "The adoption helper, the two MCP tools it may call, and the policies "
                "that decide every call before it runs.",
     "body": f"""
@@ -379,7 +379,7 @@ approvals inbox, the run records and the inventory.</p>
 })
 
 LESSONS.append({
-    "slug": "06-factory", "title": "The factory line: an AI agent changes the code", "minutes": 25,
+    "slug": "06-factory", "title": "The factory line: agents change code", "minutes": 25,
     "summary": "Run two ready features down the line: a coding agent writes each change, "
                "critics and the app's tests check it, and the gate decides who must approve.",
     "body": f"""
@@ -610,8 +610,7 @@ def pages() -> dict[str, tuple[str, str, str]]:
     out = {"learn/index.html": (
         "Learn KeelSpec: build a governed pet store",
         "A hands-on course in seven lessons: specs as code, an AI agent with tools and "
-        "policies, scenarios, a workflow with human approval, and a factory line where a "
-        "coding agent changes the code behind a deterministic gate.",
+        "policies, scenarios, a human-approved workflow, and a governed factory line.",
         _index_body())}
     for i, lesson in enumerate(LESSONS):
         out[f"learn/{lesson['slug']}.html"] = (

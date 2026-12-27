@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theme C: Dark console — KeelSpec mockup</title>
+<style>
+/* Theme C — "Dark console": dark by default, the gate's own output as the visual
+   language. Monospace for labels and evidence, status colours that mean what they
+   mean in CI (green pass, red fail, amber waiting), the yellow kept as the one
+   brand accent. */
+:root {
+  --bg: #0b0d10; --panel: #12161b; --panel-2: #171c22; --line: #252c35;
+  --text: #d6dde6; --muted: #8b97a6; --white: #f5f7fa;
+  --yellow: #fbcc00; --pass: #3ddc97; --fail: #ff6b5b; --wait: #f5b942;
+  --sans: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font-family: var(--sans); color: var(--text); background: var(--bg); line-height: 1.65;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 56px 56px; background-position: -1px -1px; }
+body::before { content: ""; position: fixed; inset: 0; background: radial-gradient(900px 500px at 50% 0%, transparent, var(--bg) 75%); pointer-events: none; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 28px; position: relative; }
+nav.top { border-bottom: 1px solid var(--line); background: rgba(11,13,16,.85); position: sticky; top: 0; z-index: 2; }
+nav.top .wrap { display: flex; align-items: center; height: 62px; gap: 28px; }
+.logo { display: flex; gap: 9px; align-items: center; color: var(--white); font-weight: 600; text-decoration: none; }
+.links { display: flex; gap: 24px; margin-left: auto; font-family: var(--mono); font-size: .82rem; }
+.links a { color: var(--muted); text-decoration: none; }
+.links a:hover { color: var(--white); }
+.btn { display: inline-flex; padding: 10px 18px; border-radius: 6px; font-weight: 600; font-size: .92rem; text-decoration: none; }
+.btn-primary { background: var(--yellow); color: #111; }
+.btn-ghost { border: 1px solid var(--line); color: var(--white); background: var(--panel); }
+.hero { padding: 100px 0 70px; text-align: center; }
+.prompt { font-family: var(--mono); font-size: .84rem; color: var(--pass); }
+h1 { color: var(--white); font-size: clamp(2.8rem, 6vw, 4.6rem); line-height: 1.02; letter-spacing: -.03em; margin: 18px auto 22px; max-width: 16ch; font-weight: 700; }
+h1 span { color: var(--yellow); }
+.lede { font-size: 1.14rem; max-width: 40rem; margin: 0 auto; color: var(--text); }
+.row { display: flex; gap: 12px; justify-content: center; margin-top: 30px; flex-wrap: wrap; }
+.cmd { display: inline-flex; gap: 12px; margin-top: 22px; font-family: var(--mono); font-size: .88rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 9px 14px; color: var(--white); }
+.cmd i { color: var(--muted); font-style: normal; }
+.ledger { margin: 64px auto 0; max-width: 900px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.ledger .bar { display: flex; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: .74rem; color: var(--muted); background: var(--panel-2); }
+.ledger table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: .82rem; }
+.ledger td { padding: 11px 16px; border-bottom: 1px solid var(--line); }
+.ledger tr:last-child td { border-bottom: 0; }
+.ok { color: var(--pass); } .bad { color: var(--fail); } .hold { color: var(--wait); } .dim { color: var(--muted); }
+section { padding: 96px 0; }
+.label { font-family: var(--mono); font-size: .78rem; color: var(--yellow); letter-spacing: .08em; text-transform: uppercase; }
+h2 { color: var(--white); font-size: clamp(1.9rem, 3.4vw, 2.6rem); letter-spacing: -.02em; line-height: 1.15; margin: 10px 0 12px; }
+.sub { max-width: 42rem; color: var(--text); font-size: 1.04rem; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+.card code { font-family: var(--mono); font-size: .76rem; color: var(--muted); }
+.card h3 { color: var(--white); font-size: 1.12rem; margin: 10px 0 8px; }
+.card p { color: var(--text); font-size: .96rem; }
+footer { border-top: 1px solid var(--line); padding: 30px 0; color: var(--muted); font-size: .85rem; font-family: var(--mono); }
+@media (max-width: 900px) { .grid3 { grid-template-columns: 1fr; } .links { display: none; } }
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap">
+  <a class="logo" href="#"><svg width="26" height="26" viewBox="0 0 40 40"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#fbcc00"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#111" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>KeelSpec</a>
+  <div class="links"><a href="#">/how-it-works</a><a href="#">/learn</a><a href="#">/playground</a><a href="#">/factory</a><a href="#">/blog</a><a href="#">github</a></div>
+  <a class="btn btn-primary" href="#">Get started</a>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <div class="prompt">$ keelspec merge-check --json · exit 1 · nothing auto-merges</div>
+  <h1>The gate for <span>software factories</span>.</h1>
+  <p class="lede">Bring any agent fleet: Claude Code, Codex, Devin, Copilot. KeelSpec decides what merges. Its gate calls no model and belongs to no agent vendor, so it can check all of them.</p>
+  <div class="row"><a class="btn btn-primary" href="#">Get started</a><a class="btn btn-ghost" href="#">Open the playground</a></div>
+  <div class="cmd"><i>$</i> pip install keelspec</div>
+
+  <div class="ledger">
+    <div class="bar"><span>.keelspec/runs/FEAT-refunds · ledger</span><span>commit 3f9c2e1</span></div>
+    <table>
+      <tr><td class="dim">ST-03</td><td>design</td><td class="ok">pass</td><td class="dim">opus / high</td></tr>
+      <tr><td class="dim">ST-04</td><td>develop</td><td class="ok">pass</td><td class="dim">any agent</td></tr>
+      <tr><td class="dim">ST-06</td><td>verify · 5 refuting lenses</td><td class="ok">0 findings</td><td class="dim">critics</td></tr>
+      <tr><td class="dim">ST-08</td><td>CI gate · keelspec validate</td><td class="bad">PAC-060 stale bundle</td><td class="dim">no model</td></tr>
+      <tr><td class="dim">ST-09</td><td>human merge</td><td class="hold">waiting</td><td class="dim">a person decides</td></tr>
+    </table>
+  </div>
+</div></header>
+
+<section><div class="wrap">
+  <span class="label">// how it works</span>
+  <h2>Spec. Any agent. Gate.</h2>
+  <p class="sub">KeelSpec owns the three things a builder should not own about its own work: the intent it is judged against, the check that judges it, and the record of what passed.</p>
+  <div class="grid3">
+    <div class="card"><code>product/features/*.md</code><h3>The spec</h3><p>Typed product intent in your repo, validated as a graph and compiled into a committed bundle.</p></div>
+    <div class="card"><code>Runner seam</code><h3>Any agent</h3><p>The builder is swappable. A pull request from any agent, or any person, meets the same gate.</p></div>
+    <div class="card"><code>keelspec merge-check</code><h3>The gate</h3><p>A deterministic check that calls no model, and a human who merges. Evidence you can verify later.</p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">© 2026 KeelSpec · privacy · terms — mockup C: dark console</div></footer>
+</body>
+</html>

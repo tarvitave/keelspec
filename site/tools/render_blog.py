@@ -237,6 +237,7 @@ def main() -> int:
       <p class="lede">Why specs rot, what a validated graph buys you, and what breaks in real
         repositories. Every post on this page is a typed artifact &mdash; ids, categories and
         cross-links are validated by <code style="font-family:var(--mono)">keelspec</code> in CI.</p>
+      <p style="margin-top:1rem"><a href="/newsletters/">The newsletter, twice a week: every issue &rarr;</a></p>
     </div>
     <div class="post-grid">
       {''.join(cards)}
@@ -247,7 +248,7 @@ def main() -> int:
 </main>"""
 
     (OUT / "index.html").write_text(
-        page("Blog — KeelSpec",
+        page("Blog: product-as-code and governed agents — KeelSpec",
              "Notes on product-as-code: why specs rot, what a validated graph buys you, "
              "and what breaks in real repositories.",
              index_body, "/blog/"),
@@ -300,8 +301,22 @@ def main() -> int:
                  f'<script type="application/ld+json">{ld}</script>'),
             encoding="utf-8", newline="\n")
 
+    write_chrome()
     print(f"rendered {len(posts)} posts + index into {OUT}")
     return 0
+
+
+CHROME = ROOT / "api" / "site_chrome.json"
+
+
+def chrome() -> dict:
+    """The shared page chrome, for pages the site API writes at runtime (the
+    newsletter archive). The API image cannot import this module, so it reads a copy."""
+    return {"nav": NAV, "footer": FOOTER, "favicon": FAVICON, "subscribe": SUBSCRIBE}
+
+
+def write_chrome() -> None:
+    CHROME.write_text(json.dumps(chrome(), indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

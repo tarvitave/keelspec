@@ -1,6 +1,6 @@
 ---
 id: POST-release-0-2-0
-title: KeelSpec 0.2.0 — evidence records and the agent-built lifecycle
+title: "Release 0.2.0: evidence records and the agent lifecycle"
 slug: release-0-2-0
 date: 2026-08-23
 summary: Two new surfaces on top of the compiler and the gate. The core is unchanged - two dependencies, no network, still the thing CI runs.

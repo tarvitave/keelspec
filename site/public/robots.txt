@@ -9,3 +9,4 @@ Disallow: /carousel.html
 # https://keelspec.com/llms.txt
 
 Sitemap: https://keelspec.com/sitemap.xml
+Sitemap: https://keelspec.com/sitemap-newsletters.xml

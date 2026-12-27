@@ -1,6 +1,6 @@
 ---
 title: Playground: run KeelSpec live — KeelSpec
-description: Edit the policies, agent and workflow of a governed payments process, validate and simulate them, then run it against real MCP tool servers and a real model, and decide the approval yourself.
+description: Edit a governed payments process, validate and simulate it, then run it against real MCP tool servers and a real model, and decide the approval yourself.
 url: https://keelspec.com/playground.html
 ---
 # Run KeelSpec live

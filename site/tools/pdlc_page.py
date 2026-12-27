@@ -17,22 +17,22 @@ CRM = "#fff9e6"
 
 def _chip(x, y, w, label, fill="#fff", size=13):
     return (f'<rect x="{x}" y="{y}" width="{w}" height="30" rx="7" fill="{fill}" '
-            f'stroke="{INK}" stroke-width="2.5"/>'
+            f'stroke="#d6cfbf" stroke-width="1.5"/>'
             f'<text x="{x + w / 2}" y="{y + 20}" text-anchor="middle" '
             f'font-family="IBM Plex Mono, monospace" font-size="{size}" fill="{INK}">{label}</text>')
 
 
 def _box(x, y, w, h, title, fill="#fff"):
-    return (f'<rect x="{x + 5}" y="{y + 5}" width="{w}" height="{h}" rx="14" fill="{INK}"/>'
+    return (f'<rect x="{x}" y="{y + 4}" width="{w}" height="{h}" rx="14" fill="{INK}" fill-opacity="0.06"/>'
             f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="{fill}" '
-            f'stroke="{INK}" stroke-width="3.5"/>'
-            f'<text x="{x + 18}" y="{y + 30}" font-family="Anton, Impact, sans-serif" '
-            f'font-size="19" letter-spacing="0.4" fill="{INK}">{title}</text>')
+            f'stroke="#d6cfbf" stroke-width="1.5"/>'
+            f'<text x="{x + 18}" y="{y + 30}" font-family="IBM Plex Sans, sans-serif" font-weight="700" '
+            f'font-size="16" fill="{INK}">{title}</text>')
 
 
 def _arrow(x1, y1, x2, y2, colour=INK):
     return (f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{colour}" '
-            f'stroke-width="3.5" marker-end="url(#head)"/>')
+            f'stroke-width="2" marker-end="url(#head)"/>')
 
 
 def diagram() -> str:
@@ -80,14 +80,14 @@ def diagram() -> str:
     for label, y, colour in targets:
         p.append(_arrow(815, 185, 930, y + 20))
         p.append(f'<rect x="940" y="{y + 4}" width="200" height="38" rx="9" fill="{colour}" '
-                 f'stroke="{INK}" stroke-width="3"/>')
+                 f'stroke="#d6cfbf" stroke-width="1.5"/>')
         p.append(f'<text x="1040" y="{y + 29}" text-anchor="middle" '
-                 f'font-family="Anton, Impact, sans-serif" font-size="16" fill="{INK}">{label}</text>')
+                 f'font-family="IBM Plex Sans, sans-serif" font-weight="700" font-size="14" fill="{INK}">{label}</text>')
 
     # The fan-out legend sits under the bundle, clear of the arrows -- placing it
     # inside the fan made it collide with five diagonals and become unreadable.
     p.append(f'<rect x="610" y="268" width="200" height="32" rx="8" fill="#fff" '
-             f'stroke="{INK}" stroke-width="2.5" stroke-dasharray="6 4"/>')
+             f'stroke="{INK}" stroke-width="1.5" stroke-dasharray="6 4"/>')
     p.append(f'<text x="710" y="289" text-anchor="middle" font-family="IBM Plex Mono, monospace" '
              f'font-size="12.5" fill="{INK}">PAC-9xx on each edge</text>')
     p.append(f'<text x="710" y="320" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" '
@@ -95,8 +95,8 @@ def diagram() -> str:
 
     # ── audit rail ──────────────────────────────────────────────────────────
     p.append(f'<rect x="25" y="400" width="1105" height="150" rx="16" fill="{INK}"/>')
-    p.append(f'<text x="55" y="440" font-family="Anton, Impact, sans-serif" font-size="21" '
-             f'fill="{YEL}" letter-spacing="0.5">THE AUDIT TRAIL</text>')
+    p.append(f'<text x="55" y="440" font-family="IBM Plex Mono, monospace" font-weight="600" font-size="15" '
+             f'fill="{YEL}" letter-spacing="1.5">THE AUDIT TRAIL</text>')
     p.append(f'<text x="55" y="466" font-family="IBM Plex Sans, sans-serif" font-size="14" '
              f'fill="#c9c9c9">Every box above is a file in git. Every arrow is a check that ran in CI.</text>')
 

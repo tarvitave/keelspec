@@ -69,7 +69,8 @@ def test_the_course_pages_are_current(site_tools):
         title, desc, body = render_pages.PAGES[name]
         committed = (PUBLIC / name).read_text(encoding="utf-8")
         committed = re.sub(r"\?v=[0-9a-f]+", "", committed)
-        assert committed == page(title, desc, body, "/" + name), (
+        assert committed == page(title, desc, body, "/" + name,
+                                 render_pages.HEADS.get(name, "")), (
             f"site/public/{name} is stale -- run: python site/tools/render_pages.py, "
             "render_markdown.py, render_sitemap.py and fingerprint_assets.py")
         assert (PUBLIC / name).with_suffix(".md").exists()

@@ -1,6 +1,6 @@
 ---
-title: Privacy · KeelSpec
-description: Short version: an email address if you type one into a form, and aggregate page counts. No third-party trackers and no advertising networks. The playground uses two cookies and sends live runs to a model.
+title: Privacy policy · KeelSpec
+description: What keelspec.com collects: an email address if you type one into a form, and aggregate page counts. No third-party trackers or ad networks.
 url: https://keelspec.com/privacy.html
 ---
 # What this site collects.

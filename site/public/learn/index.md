@@ -1,6 +1,6 @@
 ---
 title: Learn KeelSpec: build a governed pet store
-description: A hands-on course in seven lessons: specs as code, an AI agent with tools and policies, scenarios, a workflow with human approval, and a factory line where a coding agent changes the code behind a deterministic gate.
+description: A hands-on course in seven lessons: specs as code, an AI agent with tools and policies, scenarios, a human-approved workflow, and a governed factory line.
 url: https://keelspec.com/learn/
 ---
 # How to get started: build a governed pet store
@@ -28,13 +28,13 @@ questions and screens adoption requests. Python standard library only. By the en
 Install KeelSpec, copy the pet store into a git repository of your own, run the app and its tests, and run the gate for the first time.
 1. [**2. Specs are code**](/learn/02-specs.html) 15 min
 Features, rules and terms as typed files that reference each other; how the gate catches a broken reference and a stale bundle.
-1. [**3. An AI agent, its tools and its policies**](/learn/03-agents.html) 20 min
+1. [**3. An AI agent, its tools and policies**](/learn/03-agents.html) 20 min
 The adoption helper, the two MCP tools it may call, and the policies that decide every call before it runs.
 1. [**4. Scenarios: prove the policies hold**](/learn/04-scenarios.html) 15 min
 Replay the agent's scenarios offline against a deliberately naive model, including a prompt injection, and watch the gate refuse a weak policy.
 1. [**5. Workflows and human approval**](/learn/05-workflows.html) 20 min
 The adoption request as a workflow: the agent screens it, a rule checks the fee, and the shelter manager approves before any money moves.
-1. [**6. The factory line: an AI agent changes the code**](/learn/06-factory.html) 25 min
+1. [**6. The factory line: agents change code**](/learn/06-factory.html) 25 min
 Run two ready features down the line: a coding agent writes each change, critics and the app's tests check it, and the gate decides who must approve.
 1. [**7. Build your own**](/learn/07-your-own.html) 20 min
 Write a feature of your own, put the gate in CI, produce evidence for an auditor, and pick a next step for the pet store.

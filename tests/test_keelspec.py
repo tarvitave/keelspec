@@ -278,6 +278,32 @@ def test_cli_surface_manifest_is_current():
 
 
 # ── the agent-built lifecycle ────────────────────────────────────────────────
+
+def test_site_chrome_copy_is_current():
+    """site/api/site_chrome.json is the header, footer and signup block the site API
+    puts on the newsletter archive it writes at runtime. It is written by
+    site/tools/render_blog.py; if it drifts, the archive falls out of step with the
+    site (it once kept an old favicon and a menu with no toggle on phones).
+    Regenerate with `python site/tools/render_blog.py` and commit the result."""
+    import importlib.util
+    import json
+    import sys
+
+    repo = pathlib.Path(__file__).resolve().parents[1]
+    tool = repo / "site" / "tools" / "render_blog.py"
+    committed = repo / "site" / "api" / "site_chrome.json"
+    if not tool.exists() or not committed.exists():
+        pytest.skip("site tooling not present")
+    sys.path.insert(0, str(tool.parent))
+    try:
+        spec = importlib.util.spec_from_file_location("render_blog_chrome", tool)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(tool.parent))
+    assert json.loads(committed.read_text(encoding="utf-8")) == module.chrome(), (
+        "site/api/site_chrome.json is stale: run python site/tools/render_blog.py")
+
 def _orch(**kw):
     from keelspec import orchestration
     return orchestration, kw
