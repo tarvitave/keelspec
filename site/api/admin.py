@@ -378,6 +378,9 @@ def view_issue(issue_id: int, admin: str = Depends(current_admin)):
 @router.post("/admin/newsletters/{issue_id}/send")
 def send_issue(issue_id: int, admin: str = Depends(current_admin)):
     result = nl.send(issue_id)
+    if result.get("published_only"):
+        return RedirectResponse(
+            "/admin/newsletters?msg=Published+on+the+site;+no+subscribers+to+email+yet", 303)
     if result.get("ok"):
         return RedirectResponse(
             f"/admin/newsletters?msg=Sent+to+{result.get('recipients', 0)}+subscribers", 303)
