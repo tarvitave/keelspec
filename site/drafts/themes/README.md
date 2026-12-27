@@ -3,8 +3,13 @@
 **Question.** Is the current neo-brutalist theme right for a governance product
 sold on rigor, and what would an alternative look like?
 
-**Status.** Options drafted 2026-12-26, waiting on a decision. Nothing here is
-deployed: `site/drafts/` is not synced to the server.
+**Status.** Decided 2026-12-26: **A, refined current**, now applied to
+`styles.css`, `blog.css` and the generators. The mockups stay here for reference;
+`site/drafts/` is not synced to the server.
+
+Not yet redone in theme A: the social share image (`og.html`) and the carousel
+(`carousel.py`), which are image sources, and the internal `/admin` pages, which
+have their own small stylesheet.
 
 Open `index.html` in a browser (or serve this folder with
 `python -m http.server 8765`) to compare the three home page mockups side by
