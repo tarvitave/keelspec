@@ -365,8 +365,14 @@ def send(issue_id: int) -> dict:
         _fail(issue_id, f"{len(recipients)} recipients exceeds cap of {MAX_RECIPIENTS}")
         return {"ok": False, "error": "recipient cap exceeded"}
     if not recipients:
-        _fail(issue_id, "no active subscribers")
-        return {"ok": False, "error": "no active subscribers"}
+        # Nobody to email yet, but the issue is still a post on the site: publish it
+        # to the archive and record it as sent to no one.
+        with cursor() as conn:
+            conn.execute(
+                "UPDATE newsletters SET status = 'sent', recipients = 0, sent_at = ?,"
+                " error = '' WHERE id = ?", (now(), issue_id))
+        archive()
+        return {"ok": True, "recipients": 0, "published_only": True}
 
     archive(issue_id)          # archive before sending, so the link in the email works
 
