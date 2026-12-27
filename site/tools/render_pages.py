@@ -237,19 +237,19 @@ PAGES["contact.html"] = (
           <label for="cname" style="display:block;font-weight:600;margin-bottom:0.4rem">Your name</label>
           <input type="text" id="cname" name="name" required autocomplete="name"
                  style="width:100%;font:inherit;padding:0.8rem 1rem;background:var(--paper);
-                        border:var(--bd);border-radius:10px;box-shadow:var(--sh-sm)">
+                        border:var(--bd-ctl);border-radius:10px;box-shadow:var(--sh-xs)">
         </div>
         <div>
           <label for="cemail" style="display:block;font-weight:600;margin-bottom:0.4rem">Email address</label>
           <input type="email" id="cemail" name="email" required autocomplete="email"
                  style="width:100%;font:inherit;padding:0.8rem 1rem;background:var(--paper);
-                        border:var(--bd);border-radius:10px;box-shadow:var(--sh-sm)">
+                        border:var(--bd-ctl);border-radius:10px;box-shadow:var(--sh-xs)">
         </div>
         <div>
           <label for="csubject" style="display:block;font-weight:600;margin-bottom:0.4rem">Subject</label>
           <select id="csubject" name="subject"
                   style="width:100%;font:inherit;padding:0.8rem 1rem;background:var(--paper);
-                         border:var(--bd);border-radius:10px;box-shadow:var(--sh-sm)">
+                         border:var(--bd-ctl);border-radius:10px;box-shadow:var(--sh-xs)">
             <option>General question</option>
             <option>Licensing</option>
             <option>Using KeelSpec at scale</option>
@@ -261,7 +261,7 @@ PAGES["contact.html"] = (
           <label for="cmessage" style="display:block;font-weight:600;margin-bottom:0.4rem">Message</label>
           <textarea id="cmessage" name="message" rows="7" required
                     style="width:100%;font:inherit;padding:0.8rem 1rem;background:var(--paper);
-                           border:var(--bd);border-radius:10px;box-shadow:var(--sh-sm);resize:vertical"></textarea>
+                           border:var(--bd-ctl);border-radius:10px;box-shadow:var(--sh-xs);resize:vertical"></textarea>
         </div>
         <div>
           <button class="btn btn-primary btn-lg" type="submit">Send message</button>
