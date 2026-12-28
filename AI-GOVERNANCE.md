@@ -11,7 +11,7 @@ call no model and send nothing anywhere. This page is about the agent-built line
 | Model per station | `ROSTER` in [`keelspec/orchestration.py`](keelspec/orchestration.py) | `claude-haiku-4-5` for ST-01 Understand; `claude-opus-5` for every other agent station |
 | Endpoint | the runner: `ClaudeRunner` (Anthropic API), or `OpenAIRunner` / `OpenAICodingRunner` pointed at any OpenAI-compatible `base_url`, such as an internal gateway | Anthropic API |
 | Cross-provider critic | `--cross-provider`, `OPENROUTER_MODEL` | off; `openai/gpt-4o` via OpenRouter when on |
-| External builder at ST-04 | `--builder claude-code` or `--builder codex` | off; the built-in Develop station |
+| External builder at ST-04 | `--builder claude-code`, `codex`, `devin` or `copilot` | off; the built-in Develop station |
 
 **Change control.** Station models are code. Changing one is a reviewed commit, the
 same as any other change to the line. Routing through your own gateway (`base_url`
@@ -30,6 +30,8 @@ gateway that enforces it.
 | File contents ST-04 Develop chooses to read inside the project root | the configured endpoint | Develop and repair |
 | A ticket request (its key) and nothing else | GitHub or your Jira | only with `keelspec intake`; ticket content is read, never sent to a model |
 | Diff summary, test names and coverage notes, **without** product context | OpenRouter | only with `--cross-provider` and `OPENROUTER_API_KEY` |
+| The Develop task (the feature brief and design the line wrote), the protected-path list, and the repository name; the agent then reads the repository on GitHub itself | Cognition (Devin), under your `DEVIN_API_KEY` | only with `--builder devin`, at Develop and each repair |
+| The same Develop task and the repository name; Copilot reads the repository on GitHub | GitHub (Copilot coding agent), under your `GITHUB_TOKEN` | only with `--builder copilot`, at Develop and each repair |
 
 The cross-provider critic is a third party, so it gets the minimum. If your data
 classification does not allow source-derived text to leave for OpenRouter, do not
@@ -42,6 +44,13 @@ Anthropic for `claude-code` and OpenAI for `codex`, under the account or key tha
 is logged in with. KeelSpec never reads, stores or passes those credentials. Point the
 CLI at your own gateway through its own configuration if your policy requires it.
 Uncommitted files are not in the worktree, and nothing outside it is offered.
+
+**Remote builders** (`devin`, `copilot`) never see your machine. They clone the
+repository from GitHub on the vendor's side, so they can read whatever that copy of
+the repository holds, including branches your token can reach, and they push a branch
+and open a pull request there. KeelSpec sends them the Develop task only, reads their
+credentials from the environment without storing them, and judges the pull request
+by the diff it fetches back with git.
 
 The built-in Develop station's tools are confined to the project root. Absolute paths, `..` and symlink
 escapes are refused. There is no shell, no network and no delete.
