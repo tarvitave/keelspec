@@ -125,6 +125,16 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="the run to check (default: the KeelSpec-Run: trailer)")
     mc.add_argument("--json", action="store_true", dest="as_json")
 
+    sl = sub.add_parser(
+        "slop", help="count slop signals in the change: duplication, hidden failures, "
+                     "hollow or deleted tests (warns; exit 1 only for a blocked signal)")
+    sl.add_argument("--base", default=None,
+                    help="measure HEAD against its merge base with this branch, as in CI "
+                         "(default: the working tree against HEAD)")
+    sl.add_argument("--feature", default=None, metavar="ID",
+                    help="apply this feature's risk tier: its slop.block and slop.ignore")
+    sl.add_argument("--json", action="store_true", dest="as_json")
+
     kz = sub.add_parser(
         "kaizen", help="write .keelspec/kaizen.md: what the line keeps getting wrong, "
                        "and where to change it")
@@ -252,6 +262,9 @@ def _build_parser() -> argparse.ArgumentParser:
     runs.add_argument("--evidence", default=None, metavar="DIR",
                       help="kept evidence records, for the spec-drift rate "
                            "(default: .keelspec/evidence)")
+    runs.add_argument("--days", type=int, default=30,
+                      help="the window for the slop trends, in days back from the latest "
+                           "run (default 30)")
     return p
 
 
@@ -1062,6 +1075,18 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
         agent_hooks["deterministic_lenses"] = {**agent_hooks.get("deterministic_lenses", {}),
                                                "evidence": line_evidence.lens}
         log("── required evidence: " + ", ".join(s.id for s in needed) + " joins Verify")
+    # Slop signals join Verify on every change that has somewhere to read it. They
+    # warn; only a signal the tier blocks refutes (FEAT-slop-signals).
+    line_slop = None
+    if not args.dry_run:
+        from .slop import LineSlop
+        slop_dir = (lambda: builder.workdir) if builder is not None else \
+            (lambda: pathlib.Path(args.root)) if args.write else None
+        tier_slop = getattr(assessment.tier, "slop", None)
+        if slop_dir is not None or (tier_slop is not None and tier_slop.block):
+            line_slop = LineSlop(getattr(delivery, "slop", None), assessment.tier, slop_dir)
+            agent_hooks["deterministic_lenses"] = {
+                **agent_hooks.get("deterministic_lenses", {}), "slop-signals": line_slop.lens}
     if line_checks is not None and line_checks.lenses():
         agent_hooks["deterministic_lenses"] = {**agent_hooks.get("deterministic_lenses", {}),
                                                **line_checks.lenses()}
@@ -1087,6 +1112,17 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
         report.context = gathered.manifest()
     if line_evidence is not None:
         report.evidence = line_evidence.to_list()
+    from .slop import mutation_default, summary_text
+    default = mutation_default(delivery, assessment.tier) if not args.dry_run else None
+    if default is not None:
+        report.evidence = [*report.evidence, default]
+        if default["result"] == "missing":
+            report.notes.append("mutation evidence: missing at the highest risk tier "
+                                "(PAC-096). Not blocking in this release; it will be.")
+    if line_slop is not None and line_slop.record:
+        report.slop = line_slop.record
+        if line_slop.record.get("warned"):
+            report.notes.append("slop signals (warn): " + summary_text(line_slop.record))
 
     # Who approves it. The change review and eligibility are code; the AI approver is
     # asked only when they all pass, and can only refuse.
@@ -1278,6 +1314,41 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "line":
         return _line(args, config, registry)
 
+    if args.cmd == "slop":
+        from . import slop
+        tier = None
+        if args.feature:
+            try:
+                tier = risk.assess_artifact(config, engine.load(config, args.root),
+                                            args.feature).tier
+            except Exception as exc:
+                print(f"slop: cannot assess {args.feature}: {exc}", file=sys.stderr)
+                return 2
+        cfg = getattr(config.delivery, "slop", None)
+        try:
+            analysis = slop.analyse(args.root, args.base, committed=args.base is not None,
+                                    min_lines=getattr(cfg, "min_lines", slop.MIN_LINES)
+                                    if cfg is not None else slop.MIN_LINES)
+        except ValueError as exc:
+            print(f"slop: {exc}", file=sys.stderr)
+            return 2
+        record = slop.judge(analysis, cfg, tier)
+        if args.as_json:
+            sys.stdout.write(json.dumps(record, indent=2, sort_keys=True) + "\n")
+        else:
+            print(f"slop signals: {slop.summary_text(record)}")
+            for hit in record["findings"]:
+                print(f"  {hit['signal']}: {hit['file']}:{hit['line']}")
+            if record["findings_omitted"]:
+                print(f"  ... and {record['findings_omitted']} more")
+            st = record["stats"]
+            print(f"moved lines: {st['moved_lines']}   churned lines: "
+                  f"{st['churned_lines'] if st['churned_lines'] is not None else 'n/a'}   "
+                  f"added {st['added_lines']}, removed {st['removed_lines']}")
+            if record["blocked"]:
+                print("blocked in this tier: " + ", ".join(record["blocked"]))
+        return 1 if record["blocked"] else 0
+
     if args.cmd == "merge-check":
         from .approval import merge_check
         ok, reasons, info = merge_check(config, args.root, args.base, run=args.run,
@@ -1389,7 +1460,7 @@ def main(argv: list[str] | None = None) -> int:
         summary = metrics.summarise(
             metrics.load_runs(args.root), prices=config.prices,
             merged=metrics.merged_run_ids(args.root),
-            evidence=metrics.load_evidence(evidence_dir))
+            evidence=metrics.load_evidence(evidence_dir), window_days=args.days)
         if args.as_json:
             sys.stdout.write(json.dumps(summary, indent=2, sort_keys=True) + "\n")
         else:

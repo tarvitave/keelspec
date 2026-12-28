@@ -18,6 +18,14 @@ Version 2 adds four factory measures, each read from files the line already keep
 - **spec drift**: the share of kept evidence records whose findings include
   ``PAC-060``, and the share that failed the gate at all.
 
+Version 3 adds slop trends (FEAT-slop-signals), read from the ``slop`` record and the
+mutation evidence on each run, over a window of days back from the latest run:
+duplicated blocks added per change, the share of changed lines that are moved code
+(refactoring), the share of removed lines that were churn (added by a commit within
+14 days of the change's base), and the mean mutation score on changed lines. They are
+measured over merged runs when any merged; otherwise over proposed runs, and the
+summary says which.
+
 A run counts as merged when a commit reachable from ``HEAD`` carries the trailer
 ``KeelSpec-Run: <run id>``. Cost per merged PR is the cost of *every* run for the
 features that merged, failed attempts included, divided by the merged runs.
@@ -198,6 +206,53 @@ def _drift(records: list[dict] | None) -> dict | None:
             "gate_failure_rate": round(failed / len(records), 3)}
 
 
+def _when(run: dict) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(run["started_at"]).replace("Z", "+00:00"))
+    except (KeyError, ValueError):
+        return None
+
+
+def _slop_trends(runs: list[dict], merged: set[str] | None, window_days: int) -> dict:
+    times = [t for t in map(_when, runs) if t is not None]
+    if times:
+        latest = max(times)
+        runs = [r for r in runs if (t := _when(r)) is not None
+                and (latest - t).total_seconds() <= window_days * 86400]
+    picked = [r for r in runs if merged and r.get("_id") in merged]
+    basis = "merged" if picked else "proposed"
+    if not picked:
+        picked = [r for r in runs if r.get("status") == "proposed"]
+    measured = [r for r in picked if isinstance(r.get("slop"), dict)
+                and isinstance((r["slop"].get("signals") or {}), dict) and r["slop"].get("stats")]
+    out: dict = {"window_days": window_days, "basis": basis if measured else None,
+                 "changes": len(measured), "duplicate_blocks_per_change": None,
+                 "moved_share": None, "churn_share": None, "mutation_score": None,
+                 "warned_by_signal": {}, "blocked_by_signal": {}}
+    if measured:
+        dup = [(r["slop"]["signals"].get("duplicate_blocks") or {}).get("count", 0)
+               for r in measured]
+        out["duplicate_blocks_per_change"] = round(statistics.mean(dup), 2)
+        added = sum(r["slop"]["stats"].get("added_lines", 0) for r in measured)
+        removed = sum(r["slop"]["stats"].get("removed_lines", 0) for r in measured)
+        moved = sum(r["slop"]["stats"].get("moved_lines", 0) for r in measured)
+        if added + removed:
+            out["moved_share"] = round(2 * moved / (added + removed), 3)
+        churn = [r["slop"]["stats"].get("churned_lines") for r in measured]
+        if removed and all(isinstance(c, int) for c in churn):
+            out["churn_share"] = round(sum(churn) / removed, 3)
+        out["warned_by_signal"] = dict(sorted(Counter(
+            n for r in measured for n in r["slop"].get("warned") or []).items()))
+        out["blocked_by_signal"] = dict(sorted(Counter(
+            n for r in measured for n in r["slop"].get("blocked") or []).items()))
+    scores = [e["counts"]["score"] for r in picked for e in r.get("evidence") or []
+              if e.get("kind") == "mutation" and isinstance((e.get("counts") or {}).get("score"),
+                                                            (int, float))]
+    if scores:
+        out["mutation_score"] = round(statistics.mean(scores), 3)
+    return out
+
+
 def _seconds(run: dict) -> float | None:
     try:
         start = datetime.fromisoformat(run["started_at"].replace("Z", "+00:00"))
@@ -209,7 +264,7 @@ def _seconds(run: dict) -> float | None:
 
 def summarise(runs: list[dict], *, prices: dict | None = None,
               merged: set[str] | None = None,
-              evidence: list[dict] | None = None) -> dict:
+              evidence: list[dict] | None = None, window_days: int = 30) -> dict:
     status = Counter(r.get("status", "unknown") for r in runs)
     refuted_by: Counter[str] = Counter()
     causes: Counter[str] = Counter()
@@ -229,7 +284,7 @@ def summarise(runs: list[dict], *, prices: dict | None = None,
 
     rates, abstentions = _lens_rates(runs)
     return {
-        "schema": "keelspec-metrics/2",
+        "schema": "keelspec-metrics/3",
         "runs": len(runs),
         "features": len(latest),
         "status": dict(sorted(status.items())),
@@ -252,7 +307,21 @@ def summarise(runs: list[dict], *, prices: dict | None = None,
         "review_load": _review_load(runs),
         "cost": _cost(runs, prices or {}, merged),
         "drift": _drift(evidence),
+        # keelspec-metrics/3: every /2 field above is unchanged.
+        "slop": _slop_trends(runs, merged, window_days),
     }
+
+
+def _slop_line(t: dict) -> str:
+    if not t.get("changes"):
+        return "no slop signals recorded"
+
+    def pct(x):
+        return "n/a" if x is None else f"{x:.0%}"
+    return (f"{t['changes']} {t['basis']} change(s) over {t['window_days']} days: "
+            f"{t['duplicate_blocks_per_change']} duplicated block(s) per change, "
+            f"moved code {pct(t['moved_share'])}, churn {pct(t['churn_share'])}, "
+            f"mutation score {pct(t['mutation_score'])}")
 
 
 def render_text(summary: dict) -> str:
@@ -293,6 +362,7 @@ def render_text(summary: dict) -> str:
         f"cost: {usd(cost['total_usd'])} over {cost['priced_runs']} priced run(s) "
         f"({cost['unpriced_runs']} unpriced)   per merged PR: {usd(cost['per_merged_pr_usd'])}{merged}",
         f"spec drift: {drift_line}",
+        f"slop: {_slop_line(summary.get('slop') or {})}",
         "",
         "These measure the line. Business outcomes are measured in production, "
         "against each feature's outcome.",

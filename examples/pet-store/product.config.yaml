@@ -44,6 +44,8 @@ delivery:
     - name: high
       min_score: 5
       approvers: [shelter-manager]
+      # The highest tier requires mutation evidence unless it says why not.
+      mutation_waived: "a teaching example: no mutation tool is set up for it"
     - name: light
       min_score: 0
       ai_approval: true

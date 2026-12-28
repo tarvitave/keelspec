@@ -40,6 +40,17 @@ team's written reason (``trust_actions_app``), because a pull request's own work
 files run with a token that can write check runs as that app; every result accepted
 that way carries the reason. In the line it is ``pending``: a change that has not
 been pushed has no check runs.
+
+A fourth kind, ``mutation``, reads a report in the open mutation-testing-report-schema
+JSON (Stryker writes it; PIT and mutmut have converters) and passes when the mutation
+score on the lines the change touched reaches ``min_score`` (FEAT-slop-signals). Only
+mutants on changed lines count, so an old codebase is not failed for its history, and
+a report with no mutants there passes and says so. Killed and timed-out mutants count
+as caught; survived and uncovered ones as missed; the rest are not counted. It is
+sourced like SARIF: with a ``command`` the line produces it after the change exists;
+without one it is read in CI, from a file git does not track, and every file in the
+report with mutants on changed lines must carry ``source`` equal to that file at HEAD,
+because the schema has no commit field to bind to.
 """
 from __future__ import annotations
 
@@ -57,7 +68,9 @@ from typing import Any
 
 from .checks import run_check
 
-KINDS = ("command", "sarif", "github_check")
+KINDS = ("command", "sarif", "github_check", "mutation")
+CAUGHT = ("Killed", "Timeout")
+MISSED = ("Survived", "NoCoverage")
 CONCLUSIONS = ("success", "neutral", "skipped")   # the only ones a source may accept
 ACTIONS_APP_ID = 15368                            # the GitHub Actions app
 POLL_SECONDS = 10.0                               # between reads of an unfinished run
@@ -88,6 +101,16 @@ def config_problems(delivery: Any) -> list[tuple[str, str, str]]:
                         f"{where}.command"))
         if src.kind == "github_check":
             out.extend(_check_problems(src, where))
+            continue
+        if src.kind == "mutation":
+            if not (src.path or "").strip():
+                out.append(("PAC-091", f"evidence source '{src.id}' (mutation) has no path",
+                            f"{where}.path"))
+            score = src.min_score
+            if isinstance(score, bool) or not isinstance(score, (int, float)) or \
+                    not 0 <= score <= 1:
+                out.append(("PAC-091", f"evidence source '{src.id}' has min_score {score!r}; "
+                            "give a number from 0 to 1", f"{where}.min_score"))
             continue
         if src.kind != "sarif":
             continue
@@ -338,6 +361,154 @@ def _ci_sarif(src: Any, root: pathlib.Path, product_dir: str) -> EvidenceResult:
     return read_sarif(data, src, head=head)
 
 
+# ── mutation ─────────────────────────────────────────────────────────────────
+def _rel(name: str, root: pathlib.Path) -> str:
+    """A report's file name as a path relative to the repository root."""
+    name = name.replace("\\", "/")
+    if pathlib.PurePosixPath(name).is_absolute() or pathlib.Path(name).is_absolute():
+        inside = _inside(pathlib.Path(name), root)
+        if inside is not None:
+            return inside
+    while name.startswith("./"):
+        name = name[2:]
+    return name
+
+
+def read_mutation(data: Any, src: Any, changed: dict[str, set[int]], root: pathlib.Path,
+                  head_source=None) -> EvidenceResult:
+    """Judge a parsed mutation-testing report on the changed lines. ``head_source``,
+    when given, returns a file's text at HEAD: each reported file with mutants on
+    changed lines must match it (the CI binding)."""
+    res = EvidenceResult(src.id, "mutation", "fail", "")
+    files = data.get("files") if isinstance(data, dict) else None
+    if not isinstance(files, dict):
+        res.reason = "the report has no files (expected mutation-testing-report-schema JSON)"
+        return res
+    caught = missed = other = 0
+    for name, entry in files.items():
+        if not isinstance(entry, dict):
+            continue
+        rel = _rel(str(name), root)
+        lines = changed.get(rel)
+        if not lines:
+            continue
+        hit = []
+        for m in entry.get("mutants") or []:
+            if not isinstance(m, dict):
+                continue
+            start = ((m.get("location") or {}).get("start") or {}).get("line")
+            if isinstance(start, int) and start in lines:
+                hit.append(str(m.get("status") or ""))
+        if not hit:
+            continue
+        if head_source is not None:
+            text = head_source(rel)
+            source = entry.get("source")
+            if not isinstance(source, str) or text is None or \
+                    source.replace("\r\n", "\n").rstrip("\n") != text.replace("\r\n", "\n").rstrip("\n"):
+                res.reason = (f"unbound: the report's source for {rel} is missing or is not "
+                              "that file at HEAD")
+                return res
+        caught += sum(s in CAUGHT for s in hit)
+        missed += sum(s in MISSED for s in hit)
+        other += sum(s not in CAUGHT and s not in MISSED for s in hit)
+    res.counts = {"killed": caught, "survived": missed, "not_counted": other}
+    judged = caught + missed
+    if not judged:
+        res.result = "pass"
+        res.reason = "no mutants on the changed lines"
+        return res
+    score = round(caught / judged, 3)
+    res.counts["score"] = score
+    if score >= float(src.min_score):
+        res.result = "pass"
+        res.reason = f"mutation score {score:.0%} on the changed lines ({caught} of " \
+                     f"{judged} caught), at or above {float(src.min_score):.0%}"
+    else:
+        res.reason = f"mutation score {score:.0%} on the changed lines ({caught} of " \
+                     f"{judged} caught), below {float(src.min_score):.0%}"
+    return res
+
+
+def _load_json(path: pathlib.Path, src: Any, kind: str, missing: str) -> tuple[Any, EvidenceResult | None]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")), None
+    except OSError:
+        return None, EvidenceResult(src.id, kind, "fail", missing)
+    except ValueError:
+        return None, EvidenceResult(src.id, kind, "fail", f"{src.path} is not valid JSON")
+
+
+def _produced_mutation(src: Any, cwd: pathlib.Path, product_dir: str) -> EvidenceResult:
+    """A report the line makes itself, after the change exists."""
+    from .slop import changed_lines
+    path = (cwd / src.path) if not pathlib.Path(src.path).is_absolute() else pathlib.Path(src.path)
+    problem = _place_problem(_inside(path, cwd), product_dir)
+    if problem:
+        return EvidenceResult(src.id, "mutation", "fail", f"refused: {problem}")
+    if path.exists():
+        return EvidenceResult(src.id, "mutation", "fail",
+                              f"refused: {src.path} existed before the mutation tool ran, so "
+                              "the change may have supplied it")
+    tree = tree_hash(cwd)
+    changed = changed_lines(cwd)
+    run_check(f"evidence:{src.id}", src.command or "", cwd, timeout=src.timeout)
+    try:
+        data, err = _load_json(path, src, "mutation",
+                               f"the mutation tool wrote no report at {src.path}")
+    finally:
+        path.unlink(missing_ok=True)
+    if err:
+        return err
+    if not tree or changed is None:
+        return EvidenceResult(src.id, "mutation", "fail",
+                              "unbound: the tree it ran on has no git hash")
+    res = read_mutation(data, src, changed, cwd)
+    res.bound = {"tree": tree}
+    return res
+
+
+def _ci_mutation(src: Any, root: pathlib.Path, product_dir: str,
+                 base: str | None) -> EvidenceResult:
+    """A report an earlier CI step wrote, read by merge-check."""
+    from .slop import changed_lines
+    path = (root / src.path) if not pathlib.Path(src.path).is_absolute() else pathlib.Path(src.path)
+    rel = _inside(path, root)
+    problem = _place_problem(rel, product_dir)
+    if problem:
+        return EvidenceResult(src.id, "mutation", "fail", f"refused: {problem}")
+    if rel is not None and _git(root, "ls-files", "--error-unmatch", "--", rel) is not None:
+        return EvidenceResult(src.id, "mutation", "fail",
+                              f"refused: {rel} is committed in git, so the pull request "
+                              "could have written it")
+    head = _git(root, "rev-parse", "HEAD")
+    if not head:
+        return EvidenceResult(src.id, "mutation", "fail", "unbound: there is no git HEAD")
+    if not base:
+        return EvidenceResult(src.id, "mutation", "fail",
+                              "no base branch to find the changed lines against")
+    changed = changed_lines(root, base, committed=True)
+    if changed is None:
+        return EvidenceResult(src.id, "mutation", "fail",
+                              f"no merge base with {base} to find the changed lines")
+    data, err = _load_json(path, src, "mutation", f"no file at {src.path}")
+    if err:
+        return err
+
+    def at_head(name: str) -> str | None:
+        try:
+            proc = subprocess.run(["git", "show", f"{head}:{name}"], cwd=root,
+                                  capture_output=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return proc.stdout.decode("utf-8", errors="replace") if proc.returncode == 0 else None
+
+    res = read_mutation(data, src, changed, root, head_source=at_head)
+    if res.result == "pass" or not res.reason.startswith("unbound"):
+        res.bound = {"commit": head}
+    return res
+
+
 # ── github_check ─────────────────────────────────────────────────────────────
 class _ApiError(Exception):
     """A failure to read check runs, in KeelSpec's own words (never the response)."""
@@ -464,9 +635,10 @@ def _github_check(src: Any, root: pathlib.Path, *, sleep=time.sleep,
 
 
 def evaluate(sources: list[Any], cwd: str | pathlib.Path, *, mode: str,
-             product_dir: str = "product") -> list[EvidenceResult]:
+             product_dir: str = "product", base: str | None = None) -> list[EvidenceResult]:
     """Every required source, judged where the change is. ``mode`` is ``line`` (the
-    builder's worktree) or ``ci`` (merge-check, in the pull request's checkout)."""
+    builder's worktree) or ``ci`` (merge-check, in the pull request's checkout).
+    ``base`` is the branch a ``mutation`` source finds the changed lines against in CI."""
     cwd = pathlib.Path(cwd)
     out = []
     for src in sources:
@@ -478,6 +650,13 @@ def evaluate(sources: list[Any], cwd: str | pathlib.Path, *, mode: str,
             out.append(_ci_sarif(src, cwd, product_dir))
         elif src.kind == "sarif":
             out.append(EvidenceResult(src.id, "sarif", "pending",
+                                      "read in CI by keelspec merge-check"))
+        elif src.kind == "mutation" and src.command and mode == "line":
+            out.append(_produced_mutation(src, cwd, product_dir))
+        elif src.kind == "mutation" and mode == "ci":
+            out.append(_ci_mutation(src, cwd, product_dir, base))
+        elif src.kind == "mutation":
+            out.append(EvidenceResult(src.id, "mutation", "pending",
                                       "read in CI by keelspec merge-check"))
         elif src.kind == "github_check" and mode == "ci":
             out.append(_github_check(src, cwd))

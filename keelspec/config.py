@@ -62,6 +62,23 @@ class ArtifactType(BaseModel):
     references: list[Reference] = Field(default_factory=list)
 
 
+class TierSlop(BaseModel):
+    """What a tier does with slop signals (FEAT-slop-signals). Every signal warns;
+    ``block`` lists the ones that refute in Verify when over their limit, and
+    ``ignore`` waives a signal, each with the team's reason (PAC-095 without one)."""
+
+    block: list[str] = Field(default_factory=list)
+    ignore: dict[str, Any] = Field(default_factory=dict)
+
+
+class Slop(BaseModel):
+    """Slop signals for every change (``keelspec.slop``). ``limits`` is the count a
+    signal may reach before it warns (or blocks, where a tier says); absent, 0."""
+
+    min_lines: Any = 6                 # the shortest duplicated block that counts
+    limits: dict[str, Any] = Field(default_factory=dict)
+
+
 class RiskTier(BaseModel):
     """What a feature at this level of risk must go through.
 
@@ -89,6 +106,11 @@ class RiskTier(BaseModel):
     ai_approval: bool = False
     # Evidence sources (ids from delivery.evidence) a change at this tier must pass.
     require_evidence: list[str] = Field(default_factory=list)
+    # Slop signals: which block and which are waived here. Absent, every signal warns.
+    slop: TierSlop | None = None
+    # The highest tier requires mutation evidence by default; this turns that off,
+    # and is the reason the run record shows (FEAT-slop-signals).
+    mutation_waived: str | None = None
 
 
 class EvidenceSource(BaseModel):
@@ -108,6 +130,8 @@ class EvidenceSource(BaseModel):
     max_results: dict[str, Any] = Field(default_factory=dict)   # level -> limit
     ignore_rules: dict[str, Any] = Field(default_factory=dict)  # rule id -> reason
     timeout: int = 900
+    # mutation: the lowest mutation score on the changed lines that passes, 0 to 1.
+    min_score: Any = 0.6
     # github_check: a check run on the pull request's head commit, accepted only
     # when the GitHub App with this numeric id wrote it (FEAT-github-check-evidence).
     name: str | None = None
@@ -198,6 +222,8 @@ class Delivery(BaseModel):
     checks: Checks | None = None
     # Results from the team's own tools that a tier can require (require_evidence).
     evidence: list[EvidenceSource] = Field(default_factory=list)
+    # Slop signals, counted on every change in Verify (keelspec.slop).
+    slop: Slop | None = None
     # What Understand and Disambiguate read besides the graph. Absent, they read
     # only the graph, and a feature that is already built is questioned as if it
     # were not.

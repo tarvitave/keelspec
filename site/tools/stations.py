@@ -38,9 +38,9 @@ STATIONS = [
     {"id": "ST-05", "name": "Test", "role": "coverage, by a separate author",
      "kind": "agent", "model": "opus / high", "colour": "#00b67a",
      "blurb": "A separate agent, so the author is never grading its own coverage."},
-    {"id": "ST-06", "name": "Verify", "role": "5 refuting lenses",
+    {"id": "ST-06", "name": "Verify", "role": "6 refuting lenses",
      "kind": "agent", "model": "opus / high", "colour": "#8b1538",
-     "blurb": "Five critics try to refute the work — correctness, coverage, security, reproduce, integrity."},
+     "blurb": "Six critics try to refute the work — correctness, coverage, security, reproduce, integrity, slop."},
     {"id": "ST-06b", "name": "Triage", "role": "why it failed",
      "kind": "agent", "model": "opus / high", "colour": "#ffd36e",
      "blurb": "Before anyone retries: was it the code, or the requirement? Only code goes back to Develop."},
@@ -71,6 +71,9 @@ LENSES = [
     ("integrity", "#fbcc00",
      "Every criterion passes — so which business scenario, exception path or downstream "
      "consumer does it still break?"),
+    ("slop", "#9aa5b1",
+     "Is it worth keeping? Duplication, error handling that hides a failure, padding, "
+     "and tests that pass with the behaviour removed."),
 ]
 
 FANOUT = [

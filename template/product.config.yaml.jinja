@@ -75,6 +75,15 @@ delivery:
     - name: high
       min_score: 5
       approvers: [product-owner, engineering-owner, security]
+      # The highest tier requires mutation evidence by default. Once a mutation tool
+      # writes a report, declare it under `evidence` and require it here instead:
+      #   evidence:
+      #     - id: mutation
+      #       kind: mutation
+      #       path: reports/mutation/mutation.json
+      #   ...
+      #   require_evidence: [mutation]
+      mutation_waived: "a new project: no mutation tool is chosen yet"
     - name: standard
       min_score: 2
       approvers: [product-owner]

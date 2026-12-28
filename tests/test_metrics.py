@@ -24,8 +24,8 @@ def test_usage_is_collected_per_call_and_kept_out_of_step_data():
     report = Orchestrator(Metered()).run("FEAT-x")
     assert report.status == "proposed"
     stations = [u["station"] for u in report.usage]
-    # Understand, Disambiguate, Design, Develop, Clean, Test, then five critics in parallel.
-    assert stations.count("ST-06") == 5
+    # Understand, Disambiguate, Design, Develop, Clean, Test, then six critics in parallel.
+    assert stations.count("ST-06") == 6
     assert {"ST-01", "ST-03", "ST-04", "ST-05"} <= set(stations)
     assert all("_usage" not in s.data for s in report.steps)
     assert report.to_dict()["usage"][0]["model"] == "m-1"
@@ -62,7 +62,7 @@ def test_rejection_rate_counts_any_round_and_excludes_abstentions():
                                  V("coverage", reason="lens inconclusive (timeout); ...")]),
     ]
     s = metrics.summarise(runs)
-    assert s["schema"] == "keelspec-metrics/2"
+    assert s["schema"] == "keelspec-metrics/3"
     assert s["rejection_rate_by_lens"] == {"coverage": 0.5, "security": 0.5}
     assert s["abstentions_by_lens"] == {"coverage": 1, "security": 1}
 
@@ -147,7 +147,7 @@ def test_cli_reports_v2_from_kept_runs_prices_and_evidence(tmp_path, capsys):
                                            "result": "pass", "findings": []}))
     assert main(["-C", str(tmp_path), "runs", "--json"]) == 0
     s = json.loads(capsys.readouterr().out)
-    assert s["schema"] == "keelspec-metrics/2"
+    assert s["schema"] == "keelspec-metrics/3"
     assert s["cost"]["priced_runs"] == 1 and s["cost"]["total_usd"] > 0
     assert s["drift"]["records"] == 1
     assert s["cost"]["merged_runs"] is None                  # not a git repo: cannot tell

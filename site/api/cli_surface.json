@@ -127,6 +127,7 @@
     },
     "runs": {
       "flags": [
+        "--days",
         "--evidence",
         "--json"
       ],
@@ -149,6 +150,14 @@
         "--junit"
       ],
       "help": "replay scenarios offline with a scripted model"
+    },
+    "slop": {
+      "flags": [
+        "--base",
+        "--feature",
+        "--json"
+      ],
+      "help": "count slop signals in the change: duplication, hidden failures, hollow or deleted tests (warns; exit 1 only for a blocked signal)"
     },
     "tools": {
       "flags": [

@@ -303,6 +303,105 @@ conclusion, never its output title, summary, text or annotations. `validate` rep
 a tier that requires an undeclared source (PAC-090), a malformed source (PAC-091) and
 an untrusted GitHub Actions source (PAC-092).
 
+## Slop signals
+
+Agent-written changes fail in recognisable ways: copy-paste instead of reuse, error
+handling that hides a failure, and tests that reach coverage without checking
+anything. The line counts those in every change, from the diff, with no model, and
+applies the same rules to every change whoever wrote it. It does not try to guess
+whether a person or a model wrote the code.
+
+| Signal | What counts |
+|---|---|
+| `duplicate_blocks` | a run of at least `min_lines` (default 6) normalised lines the change adds that already exists elsewhere in the repository, or that it adds twice. Blank lines, comments, imports and bare punctuation don't count, so a licence header isn't duplication |
+| `error_masking` | a catch-all the change adds whose body only passes, logs, continues or returns a default: Python `except:` or `except Exception`, `contextlib.suppress(Exception)`; an empty or log-only `catch` in JavaScript and TypeScript, and `.catch(() => {})` |
+| `stubs` | `raise NotImplementedError`, a "not implemented" throw, a `TODO` or `FIXME` comment, and a Python function whose body is only `pass` or `...` (abstract methods and overloads excepted) |
+| `tests_deleted` | a test function the change removes and doesn't add back under the same name |
+| `assertions_weakened` | in a test file that existed before, assertions removed and not replaced by ones at least as strong |
+| `hollow_tests` | a new test that asserts nothing, or whose only assertions check existence (`is not None`, bare truthiness, `toBeDefined`) or that no error was raised. A test that calls a helper named like `check_*` or `assert_*` is given the benefit of the doubt |
+
+**They warn first.** In Verify they join as the `slop-signals` lens. Every signal warns,
+in every tier, and the warning is on the run record and in its notes. A tier can opt
+in to blocking per signal. A blocked signal over its limit is refuted like any lens
+finding, so the builder repairs it within `max_repair`:
+
+```yaml
+delivery:
+  slop:
+    min_lines: 6                      # the shortest duplicated block that counts
+    limits: {stubs: 2}                # the count a signal may reach; absent, 0
+  tiers:
+    - name: high
+      min_score: 5
+      slop:
+        block: [hollow_tests, tests_deleted, error_masking]
+        ignore:                       # every waiver needs a reason
+          duplicate_blocks: "generated clients are copied on purpose"
+```
+
+`keelspec slop` prints the same signals for the working tree, or for a branch in CI
+with `--base origin/main`. It exits 1 only when `--feature` names a feature whose
+tier blocks a signal that is over its limit.
+
+**Mutation testing.** Coverage shows a line ran, not that a test would notice if it
+were wrong. A `mutation` evidence source reads a report in the open
+[mutation-testing-report-schema](https://github.com/stryker-mutator/mutation-testing-elements)
+JSON (Stryker writes it; PIT and mutmut have converters) and passes when the score on
+the lines the change touched reaches `min_score`:
+
+```yaml
+  evidence:
+    - id: mutation
+      kind: mutation
+      command: npx stryker run --incremental   # optional: without it, read in CI
+      path: reports/mutation/mutation.json
+      min_score: 0.6                            # the default
+```
+
+Only mutants on changed lines count, so an old codebase isn't failed for its history,
+and a report with no mutants there passes and says so. Killed and timed-out mutants
+are caught; survived and uncovered ones are missed; compile errors and ignored ones
+don't count. It is sourced like SARIF: with a `command` the line produces it after the
+change exists and refuses a file that was already there. Without one, `merge-check`
+reads it in CI, from a file git doesn't track. The schema has no commit field, so
+every file in the report with mutants on changed lines must carry `source` equal to
+that file at `HEAD`; a report for an older commit is refused as unbound.
+
+**The highest tier requires it by default.** The tier with the highest `min_score`
+must list a `mutation` source in `require_evidence`, or say why not:
+
+```yaml
+    - name: high
+      min_score: 5
+      mutation_waived: "no test suite for the scripts this tier covers yet"
+```
+
+The run record shows the waiver and its reason. **In this release a highest tier with
+neither is a warning (PAC-096), and the run record shows mutation evidence as
+`missing` without blocking. From the next release it is an error, and missing
+mutation evidence fails the tier.**
+
+**Trends.** `keelspec runs` reports, over the last 30 days of runs (`--days`):
+duplicated blocks added per change, the share of changed lines that are moved code (a
+sign of refactoring), churn (the share of removed lines that a commit within 14 days
+of the change's base had added, read with `git blame`) and the mean mutation score on
+changed lines. They are measured over merged runs when any merged, otherwise over
+proposed runs, and the summary says which. The metrics schema is
+`keelspec-metrics/3`; every `/2` field is unchanged.
+
+**The `slop` critic.** Verify has a sixth refuting lens, `slop`. It asks the critic for
+what a count can't judge: code that duplicates something the repository already has
+under another shape, error handling that hides a failure, padding (comments or code
+that restate what's there, unused parameters, dead branches) and tests that would pass
+with the behaviour removed. It is in the default lens set. A tier that lists its own
+`lenses` runs exactly that list.
+
+**What is recorded.** Each signal's count, limit and action (`warn`, `block` or
+`waived`, with the reason), and the `file:line` of each hit, never code. `keelspec
+evidence` lists the counts per feature. `validate` reports an unknown signal, a
+waiver with no reason, or an invalid `min_lines` or limit (PAC-095), a malformed
+mutation source (PAC-091), and a highest tier without mutation evidence (PAC-096).
+
 ## What the line reads before it asks
 
 ```yaml

@@ -184,7 +184,7 @@
       <h3 class="st-name">Verify</h3>
     </div>
   </div>
-  <p class="st-role">5 refuting lenses</p>
+  <p class="st-role">6 refuting lenses</p>
   <code class="st-model">opus / high</code>
   <span class="badge st-kind" style="">agent</span>
 </article><article class="station" data-kind="agent">
@@ -347,7 +347,7 @@
         <h3>Deterministic first, then a person.</h3>
         <p><code>keelspec validate</code> calls no model. The same tree gets the same
           <code>PAC-NNN</code> verdict on every pull request, and the exit code is the
-          contract. Inside the line, five critics try to refute each change, with an optional
+          contract. Inside the line, six critics try to refute each change, with an optional
           sixth on a different model provider.</p>
         <p class="story-key">Nothing auto-merges. A human does.</p>
       </li>
@@ -401,7 +401,7 @@
         </li><li class="pdlc-st" data-kind="agent">
           <div class="pdlc-top"><svg viewBox="0 0 48 48" class="st-avatar" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="12" fill="#8b1538" stroke="#191919" stroke-width="3"/><path d="M8 44 Q24 30 40 44" fill="#191919" opacity="0.18"/><circle cx="24" cy="22" r="15" fill="#fff" stroke="#191919" stroke-width="3"/><path d="M13 17 L23 15" stroke="#191919" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M25 17 L35 15" stroke="#191919" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0"/><rect x="11" y="19" width="26" height="9" rx="4.5" fill="#191919"/><circle cx="17" cy="23.5" r="2" fill="#fff"/><circle cx="31" cy="23.5" r="2" fill="#fff"/><path d="M15 30 Q24 35 33 30" stroke="#191919" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><span class="st-id">ST-06</span></div>
           <h3>Verify</h3>
-          <p class="pdlc-note">5 refuting lenses</p>
+          <p class="pdlc-note">6 refuting lenses</p>
           <span class="badge pdlc-kind">agent</span><span class="pdlc-sub"><svg viewBox="0 0 48 48" class="st-avatar" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="12" fill="#ffd36e" stroke="#191919" stroke-width="3"/><path d="M8 44 Q24 30 40 44" fill="#191919" opacity="0.18"/><circle cx="24" cy="22" r="15" fill="#fff" stroke="#191919" stroke-width="3"/><path d="M13 15 L23 17" stroke="#191919" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M25 15 L35 17" stroke="#191919" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0"/><circle cx="17" cy="23" r="3.6" fill="#191919"/><circle cx="31" cy="23" r="3.6" fill="#191919"/><path d="M15 32 L33 32" stroke="#191919" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><span><b>ST-06b</b> Triage &middot; why it failed</span></span>
         </li>
         </ol>
@@ -485,6 +485,11 @@
       <article class="lens reveal" style="--c:#fbcc00">
         <div class="lens-head"><svg viewBox="0 0 48 48" class="st-avatar" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="12" fill="#fbcc00" stroke="#191919" stroke-width="3"/><path d="M8 44 Q24 30 40 44" fill="#191919" opacity="0.18"/><circle cx="24" cy="22" r="15" fill="#fff" stroke="#191919" stroke-width="3"/><path d="M13 17 L23 15" stroke="#191919" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M25 17 L35 15" stroke="#191919" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0"/><rect x="11" y="19" width="26" height="9" rx="4.5" fill="#191919"/><circle cx="17" cy="23.5" r="2" fill="#fff"/><circle cx="31" cy="23.5" r="2" fill="#fff"/><path d="M15 30 Q24 35 33 30" stroke="#191919" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><h3>integrity</h3></div>
         <p>Every criterion passes — so which business scenario, exception path or downstream consumer does it still break?</p>
+        <span class="badge">agent critic</span>
+      </article>
+      <article class="lens reveal" style="--c:#9aa5b1">
+        <div class="lens-head"><svg viewBox="0 0 48 48" class="st-avatar" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="12" fill="#9aa5b1" stroke="#191919" stroke-width="3"/><path d="M8 44 Q24 30 40 44" fill="#191919" opacity="0.18"/><circle cx="24" cy="22" r="15" fill="#fff" stroke="#191919" stroke-width="3"/><path d="M13 15 L23 17" stroke="#191919" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M25 15 L35 17" stroke="#191919" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0"/><circle cx="17" cy="23" r="3.6" fill="#191919"/><circle cx="31" cy="23" r="3.6" fill="#191919"/><path d="M15 32 L33 32" stroke="#191919" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><h3>slop</h3></div>
+        <p>Is it worth keeping? Duplication, error handling that hides a failure, padding, and tests that pass with the behaviour removed.</p>
         <span class="badge">agent critic</span>
       </article>
     </div>
@@ -588,7 +593,7 @@
           <li>Typed, versioned intent the change is judged against, with <code>PAC-060</code>
             on drift.</li>
           <li>A gate that calls no model and belongs to no agent vendor or model provider.</li>
-          <li>Five refuting critics, an optional sixth on a different model provider, and
+          <li>Six refuting critics, an optional seventh on a different model provider, and
             triage before repair.</li>
           <li>Evidence records that are verified by recomputation.</li>
           <li>All of it in your repo and your CI: <code>pip install keelspec</code>, a GitHub

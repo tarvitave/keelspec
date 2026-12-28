@@ -24,6 +24,39 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added
+
+- **Slop signals in every change.** The line counts, from the diff and with no model:
+  duplicated blocks (`duplicate_blocks`), catch-alls whose body only passes, logs or
+  returns a default (`error_masking`), stubs and `TODO`s (`stubs`), deleted tests
+  (`tests_deleted`), weakened assertions (`assertions_weakened`) and new tests that
+  check only existence or nothing (`hollow_tests`). They join Verify as the
+  `slop-signals` lens and **warn**; a tier opts in to blocking with `slop.block`,
+  waives with `slop.ignore` (a reason each), and `delivery.slop` sets `min_lines` and
+  per-signal `limits`. The run record keeps counts and `file:line`, never code.
+  `keelspec slop [--base REF] [--feature ID]` runs them on a working tree or branch.
+- **`mutation` evidence.** Reads a mutation-testing-report-schema JSON report (Stryker,
+  or PIT and mutmut through converters) and passes when the score on the changed lines
+  reaches `min_score` (default 0.6). Produced by the line, or read in CI by
+  `merge-check`, bound to `HEAD` through each reported file's `source`.
+- **A sixth Verify lens, `slop`**, in the default lens set: a critic for duplication,
+  hidden failures, padding and tests that would pass with the behaviour removed. A
+  tier that lists its own `lenses` is unchanged.
+- **Slop trends in `keelspec runs`** (`--days`, default 30): duplicated blocks per
+  change, moved-code share, churn share and mutation score, over merged runs when
+  any merged. The metrics schema is `keelspec-metrics/3`; `/2` fields are unchanged.
+- Diagnostic codes `PAC-095` (malformed slop config) and `PAC-096` (the highest tier
+  requires no mutation evidence).
+
+### Upgrade note
+
+- **The highest risk tier now requires mutation evidence by default.** Declare a
+  `kind: mutation` source and list it in that tier's `require_evidence`, or set
+  `mutation_waived` to your reason. In this release a tier with neither is a
+  **warning** (`PAC-096`) and the run record shows mutation evidence as `missing`
+  without blocking. **From the next release it is an error**, and missing mutation
+  evidence fails the tier.
+
 ## [1.8.0] - 2026-12-28
 
 ### Added

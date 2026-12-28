@@ -149,6 +149,9 @@ def build_record(config: Config, root: str | pathlib.Path = ".", registry=None,
     if required:
         # Only when a run recorded some, so other projects' records keep their shape.
         record["required_evidence"] = required
+    slop = _slop_signals(root_path)
+    if slop:
+        record["slop_signals"] = slop
     if simulation is not None:
         record["simulation"] = simulation
         if simulation.get("result") != "pass":
@@ -166,6 +169,21 @@ def _required_evidence(root: pathlib.Path) -> list[dict]:
             latest[str(run["feature"])] = run
     return [{"feature": feature, "run": run.get("_id", ""), "status": run.get("status", ""),
              "sources": run["evidence"]} for feature, run in sorted(latest.items())]
+
+
+def _slop_signals(root: pathlib.Path) -> list[dict]:
+    """The latest line run per feature that counted slop signals: each signal's count,
+    limit, action and waiver reason. Counts and names only; the file:line hits stay on
+    the run record."""
+    from .metrics import load_runs
+    latest: dict[str, dict] = {}
+    for run in load_runs(root):
+        if isinstance(run.get("slop"), dict) and run["slop"].get("signals"):
+            latest[str(run["feature"])] = run
+    return [{"feature": feature, "run": run.get("_id", ""),
+             "signals": run["slop"]["signals"], "blocked": run["slop"].get("blocked", []),
+             "warned": run["slop"].get("warned", [])}
+            for feature, run in sorted(latest.items())]
 
 
 def render(record: dict) -> str:

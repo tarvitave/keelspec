@@ -33,6 +33,12 @@ ADVICE = {
                       "rollback to the spec template's required fields.",
     "lens:integrity": "Changes break the process around them. Link features to the "
                       "workflows and rules they sit in, so the brief carries them.",
+    "lens:slop": "The critic keeps finding duplication, hidden failures or hollow tests. "
+                 "Have a tier block the matching slop signals, so the builder repairs "
+                 "them before Verify asks a model.",
+    "lens:slop-signals": "Changes keep tripping a blocked slop signal. Name the existing "
+                         "helpers in the brief (delivery.context) so the builder reuses "
+                         "them instead of copying.",
     "lens:checks": "The builder finishes with failing checks. Add a `fast` check so it "
                    "sees breakage on every edit, not at the end.",
     "lens:e2e": "The running app disagrees with the tests. Add the failing journey to "

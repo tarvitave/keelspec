@@ -93,7 +93,7 @@ STORY = """
         <h3>Deterministic first, then a person.</h3>
         <p><code>keelspec validate</code> calls no model. The same tree gets the same
           <code>PAC-NNN</code> verdict on every pull request, and the exit code is the
-          contract. Inside the line, five critics try to refute each change, with an optional
+          contract. Inside the line, six critics try to refute each change, with an optional
           sixth on a different model provider.</p>
         <p class="story-key">Nothing auto-merges. A human does.</p>
       </li>
@@ -241,7 +241,7 @@ COMPARE = """
           <li>Typed, versioned intent the change is judged against, with <code>PAC-060</code>
             on drift.</li>
           <li>A gate that calls no model and belongs to no agent vendor or model provider.</li>
-          <li>Five refuting critics, an optional sixth on a different model provider, and
+          <li>Six refuting critics, an optional seventh on a different model provider, and
             triage before repair.</li>
           <li>Evidence records that are verified by recomputation.</li>
           <li>All of it in your repo and your CI: <code>pip install keelspec</code>, a GitHub

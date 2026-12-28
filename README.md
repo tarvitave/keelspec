@@ -201,12 +201,14 @@ keelspec orchestrate FEAT-refunds --dry-run        # offline; exercises the pipe
 pip install 'keelspec[agents]'                     # the reasoning stations
 ```
 
-Five critics attack the result through independent lenses — **correctness,
-coverage, security, reproduce, integrity** — each defaulting to *refuted* unless
-convinced. The first four ask whether the change meets its specification.
+Six critics attack the result through independent lenses — **correctness,
+coverage, security, reproduce, integrity, slop** — each defaulting to *refuted*
+unless convinced. The first four ask whether the change meets its specification.
 **Integrity** asks whether the business process around it survives: upstream and
 downstream flows, exception and recovery paths, reconciliation, reporting, and the
-rules and NFRs in the product context. Every critic sees the feature's linked
+rules and NFRs in the product context. **Slop** asks whether the code is worth
+keeping: duplication, error handling that hides a failure, padding, and tests that
+would pass with the behaviour removed. Every critic sees the feature's linked
 artifacts, not just its id.
 
 ### When it is refuted: triage before repair
@@ -379,6 +381,12 @@ identical to native-only; if the call fails it abstains rather than blocking.
   in `delivery.evidence`: a command, or a SARIF file from a scanner you already run.
   The line and `merge-check` both judge them, bound to the exact change, and a file
   the change could have written is refused (`docs/factory.md`).
+- **Slop is measured, not guessed at.** Every change gets counts, from its diff and
+  with no model, of duplicated blocks, catch-alls that hide failures, stubs, deleted
+  or weakened tests, and new tests that check only that something exists. They warn;
+  a tier blocks the ones it chooses. A `mutation` evidence source scores the tests on
+  the changed lines, and the highest tier requires one by default
+  (`docs/factory.md`, "Slop signals").
 - **Minor findings do not block.** A gate that fires on nitpicks trains people to
   bypass it, and a bypassed gate is worse than none.
 - **An unreachable critic abstains.** One flaky provider must not become an outage.
