@@ -65,6 +65,11 @@ This runs the workflow against the real tool servers and a real
  model. Every tool call the agent makes is decided by policy first. When it reaches
  the approval step it stops and waits for you.
 
+The agent is marked `criticality: high`, which in
+ production keeps its model calls on in-infrastructure models. The playground's data is
+ synthetic and no money can move, so a live run here is sent as non-critical and may be
+ served by a vendor model.
+
 ## 4. What an auditor sees
 
 The agent inventory and an evidence record, generated from your copy

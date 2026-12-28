@@ -97,6 +97,15 @@ def test_budgets_are_clamped_to_the_playground_ceiling():
     assert bundle["workflows"][0]["steps"][0]["max_visits"] == worker.MAX_VISITS
 
 
+def test_a_live_run_is_not_sent_as_critical():
+    """Synthetic data and no money: a live run must not ask FifeRouter for the
+    in-infrastructure models that critical work is pinned to."""
+    bundle = {"agents": [{"id": "A", "criticality": "high"}, {"id": "B", "criticality": "low"}],
+              "workflows": [{"id": worker.WORKFLOW, "steps": []}]}
+    assert worker.clamp(bundle) is None
+    assert [a["criticality"] for a in bundle["agents"]] == ["medium", "low"]
+
+
 def test_a_workflow_with_too_many_agent_steps_is_refused():
     steps = [{"id": f"s{i}", "kind": "agent"} for i in range(worker.MAX_AGENT_STEPS + 1)]
     bundle = {"agents": [], "workflows": [{"id": worker.WORKFLOW, "steps": steps}]}
