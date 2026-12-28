@@ -126,6 +126,9 @@ def clamp(bundle: dict) -> str | None:
         # run is sent as non-critical, and the page says so.
         if agent.get("criticality") == "high":
             agent["criticality"] = "medium"
+    for flow in bundle.get("workflows", []):        # a decision step asks the model too
+        if flow.get("criticality") == "high":
+            flow["criticality"] = "medium"
     wf = next((w for w in bundle.get("workflows", []) if w["id"] == WORKFLOW), None)
     if wf is None:
         return f"there is no {WORKFLOW} to run"

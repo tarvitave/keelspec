@@ -101,9 +101,11 @@ def test_a_live_run_is_not_sent_as_critical():
     """Synthetic data and no money: a live run must not ask FifeRouter for the
     in-infrastructure models that critical work is pinned to."""
     bundle = {"agents": [{"id": "A", "criticality": "high"}, {"id": "B", "criticality": "low"}],
-              "workflows": [{"id": worker.WORKFLOW, "steps": []}]}
+              "workflows": [{"id": worker.WORKFLOW, "criticality": "high", "steps": []}]}
     assert worker.clamp(bundle) is None
     assert [a["criticality"] for a in bundle["agents"]] == ["medium", "low"]
+    # A decision step calls the model with the workflow's criticality.
+    assert bundle["workflows"][0]["criticality"] == "medium"
 
 
 def test_a_workflow_with_too_many_agent_steps_is_refused():
