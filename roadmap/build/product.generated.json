@@ -188,6 +188,28 @@
       "title": "Enterprise edition: self-hosted first, a hosted tier later"
     },
     {
+      "_file": "product/features/FEAT-linear-intake.md",
+      "acceptance": [
+        "`keelspec intake <Linear issue URL>` and `keelspec intake linear:ENG-42` import a Linear issue exactly as GitHub issues and Jira tickets are imported: the same draft feature, the same criteria parsing and the same sync record.",
+        "A bare key goes to whichever of Jira and Linear is configured. With both configured it is refused as ambiguous, and the message says to write `linear:` or `jira:`.",
+        "`--sync` follows a Linear issue through its URL, so a later change reaches the file only as a proposed edit.",
+        "Credentials come from the environment only (LINEAR_API_KEY, or LINEAR_OAUTH_TOKEN sent as a bearer token); a missing or rejected credential, or an issue that does not exist, fails with a message and writes nothing.",
+        "Standard library HTTP only, and no ticket content is sent to a model."
+      ],
+      "body": "Split from FEAT-ticket-intake-next, which keeps `--draft`, write-back and the\nscheduled sync. `keelspec/intake.py` (`_fetch_linear`, one GraphQL query for\n`identifier title description url updatedAt`), `tests/test_intake.py`. A GraphQL\n`errors` array is treated as a failure even when the response is HTTP 200.",
+      "customer_impact": "medium",
+      "data": "internal",
+      "id": "FEAT-linear-intake",
+      "nfrs": null,
+      "outcome": "OUT-agent-changes-pass-risk-review",
+      "owner": null,
+      "reversible": true,
+      "rollback": null,
+      "runbook": null,
+      "status": "shipped",
+      "title": "Linear issues as an intake source, alongside GitHub Issues and Jira"
+    },
+    {
       "_file": "product/features/FEAT-live-evals.md",
       "acceptance": [
         "`keelspec eval [AGENT-x | WF-x | SCN-x] --runs N` runs each selected scenario N times against the model configured in keelspec.runtime.yaml. It refuses to start when router.base_url is not set, as `run` does.",
@@ -269,12 +291,11 @@
     {
       "_file": "product/features/FEAT-ticket-intake-next.md",
       "acceptance": [
-        "`keelspec intake LIN-123` imports a Linear issue exactly as GitHub Issues and Jira tickets are imported, with credentials from LINEAR_API_KEY.",
         "With `--draft`, a model proposes acceptance criteria and writes what it could not determine as ST-02 questions in .keelspec/disambiguations/, rather than inventing answers. It never fills in an approval.",
         "Write-back to the ticket is limited to a link to the feature file and its status. The ticket never overrides the file.",
         "A ready-made workflow runs the sync on a schedule or from a tracker webhook, and the result is identical either way: a branch and pull request, never a write to the default branch."
       ],
-      "body": "Split from FEAT-ticket-intake on 2026-12-08, when GitHub Issues and Jira intake had\nshipped. The rule from that feature stands: the feature file is the source of truth,\nand a ticket is an input channel whose changes reach the file only as a reviewed\npull request.",
+      "body": "Split from FEAT-ticket-intake on 2026-12-08, when GitHub Issues and Jira intake had\nshipped. The rule from that feature stands: the feature file is the source of truth,\nand a ticket is an input channel whose changes reach the file only as a reviewed\npull request.\n\nLinear intake moved to FEAT-linear-intake on 2026-12-27, when it shipped.",
       "customer_impact": "medium",
       "data": "internal",
       "id": "FEAT-ticket-intake-next",
@@ -285,7 +306,7 @@
       "rollback": null,
       "runbook": null,
       "status": "idea",
-      "title": "Ticket intake, next: Linear, a --draft step, write-back and a scheduled sync"
+      "title": "Ticket intake, next: a --draft step, write-back and a scheduled sync"
     },
     {
       "_file": "product/features/FEAT-ticket-intake.md",

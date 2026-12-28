@@ -153,11 +153,12 @@ approval is a person's signature, and the gate is never an agent.
 ```bash
 keelspec intake https://github.com/acme/pay/issues/7   # or acme/pay#7
 keelspec intake PAY-123                               # Jira (JIRA_BASE_URL)
+keelspec intake https://linear.app/acme/issue/ENG-42  # or linear:ENG-42
 keelspec intake --sync                                # what changed upstream?
 keelspec intake --sync --apply                        # write it, on a branch
 ```
 
-`intake` writes a draft feature from a GitHub issue or a Jira ticket: the title, the
+`intake` writes a draft feature from a GitHub issue, a Jira ticket or a Linear issue: the title, the
 bullets under its "Acceptance criteria" heading as bare-string criteria, and the
 description in a marked block in the body. The id comes from the ticket key, so
 renaming the ticket never renames the feature.
@@ -175,8 +176,10 @@ the same owned field since the last sync, sync stops and says so. It never picks
 winner. What was last synced lives in `.keelspec/intake/<feature>.json`; commit it.
 
 Credentials come from the environment only: `GH_TOKEN` or `GITHUB_TOKEN`, and
-`JIRA_BASE_URL` with `JIRA_EMAIL` + `JIRA_API_TOKEN` or `JIRA_PAT`. No ticket content is
-sent to a model. Optional config:
+`JIRA_BASE_URL` with `JIRA_EMAIL` + `JIRA_API_TOKEN` or `JIRA_PAT`, and `LINEAR_API_KEY`
+or `LINEAR_OAUTH_TOKEN`. A bare key such as `ENG-42` goes to whichever of Jira and
+Linear is configured; with both, write `jira:ENG-42` or `linear:ENG-42`. No ticket
+content is sent to a model. Optional config:
 
 ```yaml
 intake:

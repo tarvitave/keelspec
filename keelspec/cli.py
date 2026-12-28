@@ -135,7 +135,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="import a ticket as a draft feature, or sync imported features with their tickets",
     )
     ink.add_argument("ticket", nargs="?", default=None,
-                     help="a GitHub issue URL, owner/repo#N, a Jira URL or a Jira key")
+                     help="a GitHub issue URL, owner/repo#N, a Jira or Linear URL, a Jira or "
+                          "Linear key, or linear:KEY / jira:KEY when both are configured")
     ink.add_argument("--id", default=None, dest="feature_id",
                      help="the feature id to create (default: derived from the ticket key)")
     ink.add_argument("--sync", action="store_true",

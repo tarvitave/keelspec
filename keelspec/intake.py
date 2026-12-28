@@ -18,11 +18,16 @@ outside the block) belongs to people and is never touched by sync.
 
 What was last synced lives in ``.keelspec/intake/<feature>.json``. Commit it.
 
-Sources: GitHub Issues and Jira, over their REST APIs with the standard library.
-Credentials come from the environment only: ``GH_TOKEN`` or ``GITHUB_TOKEN``
-(optional for public repositories), and ``JIRA_BASE_URL`` with either
-``JIRA_EMAIL`` + ``JIRA_API_TOKEN`` (Cloud) or ``JIRA_PAT`` (Server/Data Center).
-No ticket content is sent to any model.
+Sources: GitHub Issues and Jira over their REST APIs, and Linear over its GraphQL
+API, all with the standard library. Credentials come from the environment only:
+``GH_TOKEN`` or ``GITHUB_TOKEN`` (optional for public repositories);
+``JIRA_BASE_URL`` with either ``JIRA_EMAIL`` + ``JIRA_API_TOKEN`` (Cloud) or
+``JIRA_PAT`` (Server/Data Center); and ``LINEAR_API_KEY`` (a personal API key) or
+``LINEAR_OAUTH_TOKEN``. No ticket content is sent to any model.
+
+Linear and Jira keys look alike (``ENG-123``). A bare key goes to whichever of the two
+is configured; with both configured, write ``linear:ENG-123`` or ``jira:PAY-12``, or
+pass the issue's URL.
 """
 from __future__ import annotations
 
@@ -55,8 +60,8 @@ class IntakeError(RuntimeError):
 
 @dataclasses.dataclass
 class Ticket:
-    kind: str            # "github" | "jira"
-    key: str             # "owner/repo#42" | "PAY-123"
+    kind: str            # "github" | "jira" | "linear"
+    key: str             # "owner/repo#42" | "PAY-123" | "ENG-123"
     url: str
     title: str
     description: str
@@ -79,28 +84,70 @@ def _http_json(url: str, headers: dict[str, str]) -> Any:
         raise IntakeError(f"{url}: {exc}") from exc
 
 
+def _http_post_json(url: str, headers: dict[str, str], body: Any) -> Any:
+    request = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                     headers={"Accept": "application/json",
+                                              "Content-Type": "application/json", **headers})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise IntakeError(f"{url}: HTTP {exc.code}") from exc
+    except (urllib.error.URLError, ValueError) as exc:
+        raise IntakeError(f"{url}: {exc}") from exc
+
+
 GITHUB_URL = re.compile(r"https?://github\.com/([^/]+)/([^/]+)/issues/(\d+)")
 GITHUB_SHORT = re.compile(r"^([\w.-]+)/([\w.-]+)#(\d+)$")
 JIRA_URL = re.compile(r"(https?://[^/]+)/browse/([A-Z][A-Z0-9_]+-\d+)")
 JIRA_KEY = re.compile(r"^[A-Z][A-Z0-9_]+-\d+$")
+LINEAR_URL = re.compile(r"https?://linear\.app/[^/]+/issue/([A-Za-z][A-Za-z0-9_]*-\d+)")
+PREFIXED = re.compile(r"^(linear|jira):\s*([A-Za-z][A-Za-z0-9_]*-\d+)$", re.IGNORECASE)
+LINEAR_API = "https://api.linear.app/graphql"
+
+
+def _linear_configured() -> bool:
+    return bool(os.getenv("LINEAR_API_KEY") or os.getenv("LINEAR_OAUTH_TOKEN"))
 
 
 def fetch(ref: str) -> Ticket:
-    """Fetch a ticket by URL, ``owner/repo#N`` or a Jira key."""
+    """Fetch a ticket by URL, ``owner/repo#N``, a Jira or Linear key, or
+    ``linear:KEY`` / ``jira:KEY``."""
     ref = ref.strip()
     m = GITHUB_URL.match(ref) or GITHUB_SHORT.match(ref)
     if m:
         return _fetch_github(*m.groups())
+    m = LINEAR_URL.match(ref)
+    if m:
+        return _fetch_linear(m.group(1).upper())
     m = JIRA_URL.match(ref)
     if m:
         return _fetch_jira(m.group(2), m.group(1))
+    m = PREFIXED.match(ref)
+    if m:
+        source, key = m.group(1).lower(), m.group(2).upper()
+        if source == "linear":
+            return _fetch_linear(key)
+        return _fetch_jira(key, _jira_base(key))
     if JIRA_KEY.match(ref):
-        base = os.getenv("JIRA_BASE_URL")
-        if not base:
-            raise IntakeError(f"{ref}: set JIRA_BASE_URL to fetch a bare Jira key")
-        return _fetch_jira(ref, base)
-    raise IntakeError(f"not a ticket reference I can fetch: {ref!r} "
-                      "(a GitHub issue URL, owner/repo#N, a Jira URL or a Jira key)")
+        jira, linear = bool(os.getenv("JIRA_BASE_URL")), _linear_configured()
+        if jira and linear:
+            raise IntakeError(f"{ref}: both Jira and Linear are configured, so a bare key "
+                              f"is ambiguous; write linear:{ref} or jira:{ref}, or pass "
+                              "the issue's URL")
+        if linear:
+            return _fetch_linear(ref)
+        return _fetch_jira(ref, _jira_base(ref))
+    raise IntakeError(f"not a ticket reference I can fetch: {ref!r} (a GitHub issue URL, "
+                      "owner/repo#N, a Jira or Linear URL, or a Jira or Linear key)")
+
+
+def _jira_base(key: str) -> str:
+    base = os.getenv("JIRA_BASE_URL")
+    if not base:
+        raise IntakeError(f"{key}: set JIRA_BASE_URL to fetch a bare Jira key "
+                          "(or LINEAR_API_KEY, if it is a Linear issue)")
+    return base
 
 
 def _fetch_github(owner: str, repo: str, number: str) -> Ticket:
@@ -133,6 +180,35 @@ def _fetch_jira(key: str, base: str) -> Ticket:
     return Ticket("jira", key, f"{base}/browse/{key}",
                   str(fields.get("summary") or "").strip(),
                   str(fields.get("description") or ""), str(fields.get("updated") or ""))
+
+
+LINEAR_QUERY = ("query Issue($id: String!) { issue(id: $id) "
+                "{ identifier title description url updatedAt } }")
+
+
+def _fetch_linear(key: str) -> Ticket:
+    """A Linear issue by its key, over the GraphQL API. ``issue(id:)`` takes the key."""
+    if os.getenv("LINEAR_API_KEY"):
+        headers = {"Authorization": os.environ["LINEAR_API_KEY"]}   # a personal key: no "Bearer"
+    elif os.getenv("LINEAR_OAUTH_TOKEN"):
+        headers = {"Authorization": f"Bearer {os.environ['LINEAR_OAUTH_TOKEN']}"}
+    else:
+        raise IntakeError(f"{key}: set LINEAR_API_KEY (or LINEAR_OAUTH_TOKEN) to fetch a "
+                          "Linear issue")
+    data = _http_post_json(os.getenv("KEELSPEC_LINEAR_API") or LINEAR_API, headers,
+                           {"query": LINEAR_QUERY, "variables": {"id": key}})
+    errors = data.get("errors") if isinstance(data, dict) else None
+    if errors:
+        message = "; ".join(str(e.get("message", e)) for e in errors if isinstance(e, dict))
+        raise IntakeError(f"{key}: Linear said {message or errors}")
+    issue = ((data or {}).get("data") or {}).get("issue")
+    if not issue:
+        raise IntakeError(f"{key}: Linear has no such issue, or the key cannot see it")
+    ident = str(issue.get("identifier") or key)
+    # The URL is what sync fetches again; without one, the prefixed key works too.
+    return Ticket("linear", ident, str(issue.get("url") or f"linear:{ident}"),
+                  str(issue.get("title") or "").strip(), str(issue.get("description") or ""),
+                  str(issue.get("updatedAt") or ""))
 
 
 # ── parsing ──────────────────────────────────────────────────────────────────

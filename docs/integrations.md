@@ -32,7 +32,8 @@ Two plugins are worth building:
 
 - **`keelspec tools import`** (planned). It drafts `TOOL-` files from an MCP server's
   tool list or an OpenAPI spec, so connecting a new system takes minutes.
-- **`keelspec intake`** (exists) brings Jira tickets in as feature specs. It runs
+- **`keelspec intake`** (exists) brings GitHub issues, Jira tickets and Linear issues in as feature
+  specs. It runs
   the other way, from tickets to specs.
 
 ## Secrets: KeelSpec stores none
