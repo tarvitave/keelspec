@@ -28,7 +28,7 @@ gateway that enforces it.
 |---|---|---|
 | Station prompts: the feature, its linked artifacts, other artifact ids, the design, diff summaries, test notes | the configured endpoint | every agent station |
 | File contents ST-04 Develop chooses to read inside the project root | the configured endpoint | Develop and repair |
-| A ticket request (its key) and nothing else | GitHub or your Jira | only with `keelspec intake`; ticket content is read, never sent to a model |
+| A ticket request (its key) and nothing else | GitHub, your Jira or Linear | only with `keelspec intake`; ticket content is read, never sent to a model |
 | Diff summary, test names and coverage notes, **without** product context | OpenRouter | only with `--cross-provider` and `OPENROUTER_API_KEY` |
 | The Develop task (the feature brief and design the line wrote), the protected-path list, and the repository name; the agent then reads the repository on GitHub itself | Cognition (Devin), under your `DEVIN_API_KEY` | only with `--builder devin`, at Develop and each repair |
 | The same Develop task and the repository name; Copilot reads the repository on GitHub | GitHub (Copilot coding agent), under your `GITHUB_TOKEN` | only with `--builder copilot`, at Develop and each repair |

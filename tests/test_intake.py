@@ -238,3 +238,103 @@ def test_cli_needs_exactly_one_of_a_ticket_or_sync(project, tracker):
     from keelspec.cli import main
     assert main(["-C", str(project), "intake"]) == 2
     assert main(["-C", str(project), "intake", "acme/pay#7", "--sync"]) == 2
+
+
+# ── Linear ───────────────────────────────────────────────────────────────────
+LINEAR_BODY = """Payouts over the limit need a second look.
+
+## Acceptance criteria
+- A payout over 10,000 is held for review.
+- The merchant sees why it is held.
+"""
+
+
+class Linear:
+    """A fake Linear GraphQL endpoint, answering _http_post_json."""
+
+    def __init__(self):
+        self.issues = {"ENG-123": {"identifier": "ENG-123", "title": "Hold large payouts",
+                                   "description": LINEAR_BODY,
+                                   "url": "https://linear.app/acme/issue/ENG-123/hold-large-payouts",
+                                   "updatedAt": "2026-12-01T10:00:00.000Z"}}
+        self.calls = []
+
+    def __call__(self, url, headers, body):
+        self.calls.append((url, headers, body))
+        issue = self.issues.get(body["variables"]["id"])
+        if issue is None:
+            return {"data": {"issue": None},
+                    "errors": [{"message": "Entity not found: Issue"}]}
+        return {"data": {"issue": dict(issue)}}
+
+
+@pytest.fixture()
+def linear(monkeypatch):
+    fake = Linear()
+    monkeypatch.setattr(intake, "_http_post_json", fake)
+    monkeypatch.setenv("LINEAR_API_KEY", "lin_api_test")
+    monkeypatch.delenv("LINEAR_OAUTH_TOKEN", raising=False)
+    monkeypatch.delenv("JIRA_BASE_URL", raising=False)
+    return fake
+
+
+def test_a_linear_issue_is_imported_like_any_other_ticket(project, linear):
+    plan = _import(project, "ENG-123")
+    assert plan.feature == "FEAT-eng-123"
+    meta, body = parse_frontmatter(plan.path)
+    assert meta["title"] == "Hold large payouts" and meta["status"] == "idea"
+    assert meta["acceptance"] == ["A payout over 10,000 is held for review.",
+                                  "The merchant sees why it is held."]
+    assert "Imported from [ENG-123](https://linear.app/acme/issue/ENG-123/hold-large-payouts)" in body
+    record = json.loads(intake.state_path(project, "FEAT-eng-123").read_text())
+    assert record["source"] == "linear" and record["revision"] == "2026-12-01T10:00:00.000Z"
+    cfg = _cfg(project)
+    build(cfg, project)
+    assert validate(cfg, project).errors == []
+    # The personal key is sent as it is, with no "Bearer", to the GraphQL endpoint.
+    url, headers, body = linear.calls[0]
+    assert url == "https://api.linear.app/graphql"
+    assert headers["Authorization"] == "lin_api_test"
+    assert body["variables"] == {"id": "ENG-123"} and "issue(id: $id)" in body["query"]
+
+
+def test_a_linear_change_syncs_through_its_url(project, linear):
+    plan = _import(project, "https://linear.app/acme/issue/ENG-123/hold-large-payouts")
+    _edit(plan.path, status="building")
+    linear.issues["ENG-123"].update(title="Hold large payouts for review",
+                                    updatedAt="2026-12-02T09:00:00.000Z")
+    sync = intake.plan_sync(_cfg(project), project, "FEAT-eng-123")
+    assert sync.action == "update"
+    meta = yaml.safe_load(sync.new_text.split("---")[1])
+    assert meta["title"] == "Hold large payouts for review" and meta["status"] == "building"
+
+
+def test_linear_and_jira_keys_are_told_apart(linear, tracker, monkeypatch):
+    assert intake.fetch("ENG-123").kind == "linear"               # only Linear configured
+    assert intake.fetch("linear:eng-123").key == "ENG-123"
+    monkeypatch.setenv("JIRA_BASE_URL", "https://acme.atlassian.net")
+    with pytest.raises(intake.IntakeError, match=r"ambiguous.*linear:PAY-12 or jira:PAY-12"):
+        intake.fetch("PAY-12")
+    assert intake.fetch("jira:PAY-12").kind == "jira"
+    assert intake.fetch("linear:ENG-123").kind == "linear"
+    monkeypatch.delenv("LINEAR_API_KEY")
+    assert intake.fetch("PAY-12").kind == "jira"                   # only Jira configured
+
+
+def test_linear_errors_and_credentials(linear, monkeypatch):
+    with pytest.raises(intake.IntakeError, match="Entity not found"):
+        intake.fetch("linear:ENG-999")
+    monkeypatch.delenv("LINEAR_API_KEY")
+    with pytest.raises(intake.IntakeError, match="set LINEAR_API_KEY"):
+        intake.fetch("linear:ENG-123")
+    monkeypatch.setenv("LINEAR_OAUTH_TOKEN", "oauth-tok")
+    intake.fetch("linear:ENG-123")
+    assert linear.calls[-1][1]["Authorization"] == "Bearer oauth-tok"
+
+
+def test_a_linear_issue_without_a_url_still_syncs(project, linear):
+    linear.issues["ENG-123"]["url"] = None
+    plan = _import(project, "ENG-123")
+    record = json.loads(intake.state_path(project, plan.feature).read_text())
+    assert record["url"] == "linear:ENG-123"
+    assert intake.plan_sync(_cfg(project), project, plan.feature).action == "unchanged"

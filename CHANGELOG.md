@@ -24,6 +24,16 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added
+
+- **Linear as an intake source.** `keelspec intake https://linear.app/acme/issue/ENG-42`
+  or `keelspec intake linear:ENG-42` imports a Linear issue exactly as a GitHub issue
+  or a Jira ticket is imported, and `--sync` follows it. A bare key goes to whichever
+  of Jira and Linear is configured; with both, it is refused as ambiguous and you
+  write `linear:` or `jira:`. Credentials from `LINEAR_API_KEY` or
+  `LINEAR_OAUTH_TOKEN`; one GraphQL query, standard library HTTP, no ticket content
+  sent to a model.
+
 ## [1.7.0] - 2026-12-27
 
 ### Added
