@@ -24,6 +24,20 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added
+
+- **Remote builders at ST-04 Develop: `--builder devin` and `--builder copilot`.**
+  Develop opens a Devin session (v3 API) or a Copilot coding agent task (Agent Tasks
+  API), waits for it to stop, fetches its pull request from `origin`, and applies
+  only that pull request's own diff onto a throwaway worktree. What changed is read
+  from git; a protected path fails Develop; on timeout Develop fails with no change
+  (a Devin session is terminated, a Copilot task is reported as left running). A
+  repair asks the agent to push to the same pull request, and Clean is skipped. The
+  run record names the builder, the remote task and the pull request. Standard
+  library HTTP only; credentials (`DEVIN_API_KEY`, `DEVIN_ORG_ID`, `GITHUB_TOKEN`) are
+  read from the environment. `KEELSPEC_REMOTE_TIMEOUT` (default 90 minutes),
+  `KEELSPEC_GITHUB_REPO` and `KEELSPEC_BASE_BRANCH` override the defaults.
+
 ## [1.6.0] - 2026-12-27
 
 ### Added

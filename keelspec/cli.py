@@ -74,10 +74,12 @@ def _build_parser() -> argparse.ArgumentParser:
                      help=f"bounded repair rounds (default {orchestration.Orchestrator.MAX_REPAIR})")
     orc.add_argument("--write", action="store_true",
                      help="let the Develop station actually edit files (default: propose only)")
-    orc.add_argument("--builder", choices=["keelspec", "claude-code", "codex"],
+    orc.add_argument("--builder", choices=["keelspec", "claude-code", "codex", "devin", "copilot"],
                      default="keelspec",
-                     help="who runs ST-04 Develop: the built-in station (default), or an "
-                          "external agent's CLI in an isolated git worktree")
+                     help="who runs ST-04 Develop: the built-in station (default), an "
+                          "external agent's CLI in an isolated git worktree (claude-code, "
+                          "codex), or a remote agent whose pull request is fetched and "
+                          "measured (devin, copilot)")
     orc.add_argument("--isolate", action="store_true",
                      help="run the built-in builder in a throwaway git worktree too, so "
                           "its change is measured from git (needed for AI approval)")
@@ -100,7 +102,7 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="also run every feature whose status is VALUE, e.g. ready")
     ln.add_argument("--parallel", type=int, default=2,
                     help="features in flight at once (default 2)")
-    ln.add_argument("--builder", choices=["keelspec", "claude-code", "codex"],
+    ln.add_argument("--builder", choices=["keelspec", "claude-code", "codex", "devin", "copilot"],
                     default="keelspec", help="who runs ST-04 Develop (default: built-in)")
     ln.add_argument("--branch", action="store_true",
                     help="put each proposed change on a branch keelspec/<id>")

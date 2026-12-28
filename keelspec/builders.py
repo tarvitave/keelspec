@@ -507,5 +507,397 @@ class CodexBuilder(ExternalBuilder):
         return text, {}
 
 
+# ── remote builders: the work happens on the vendor's side ───────────────────
+REMOTE_INSTRUCTIONS = """\
+You are the Develop station on a governed, agent-built lifecycle (KeelSpec).
+Make the change on a new branch of this repository and open a pull request for it.
+
+Do not edit: {protected}. Those are the product specification, its compiled bundle,
+the gate's configuration and CI. A change that touches any of them is rejected.
+
+Do not merge. A separate station tests your pull request, five critics try to refute
+it, a deterministic gate judges it, and a person decides. What is judged is the
+pull request's diff, not your description of it.
+{continue_from}
+The task:
+
+"""
+
+POLL_SECONDS = 30.0
+REMOTE_TIMEOUT = 90 * 60         # a remote agent queues, clones and runs CI of its own
+
+
+def _http_json(method: str, url: str, headers: dict, body: Any = None,
+               timeout: float = 60.0) -> tuple[int, Any]:
+    """One HTTP call with the standard library. Returns (status, parsed JSON or text)."""
+    import urllib.error
+    import urllib.request
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        "Accept": "application/json", "User-Agent": "keelspec",
+        **({"Content-Type": "application/json"} if data is not None else {}), **headers})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw, status = resp.read(), resp.status
+    except urllib.error.HTTPError as exc:
+        raw, status = exc.read(), exc.code
+    except (urllib.error.URLError, OSError) as exc:
+        raise BuilderError(f"{method} {url.split('?')[0]} failed: {exc}") from exc
+    text = raw.decode("utf-8", errors="replace")
+    try:
+        return status, json.loads(text) if text else {}
+    except ValueError:
+        return status, text
+
+
+def _github_repo(url: str) -> str | None:
+    """``owner/repo`` from a GitHub remote or pull request URL, else None."""
+    import re
+    m = re.search(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?(?:/|$)", url.strip())
+    return f"{m.group(1)}/{m.group(2)}" if m else None
+
+
+def _pr_number(url: str) -> int | None:
+    import re
+    m = re.search(r"/pull/(\d+)", url or "")
+    return int(m.group(1)) if m else None
+
+
+@dataclasses.dataclass
+class RemoteState:
+    """What a remote task says about itself on one poll."""
+    done: bool                     # the agent has stopped working
+    ok: bool = True                # it stopped without failing
+    pr_url: str = ""               # the pull request it opened, if any
+    pr_number: int | None = None
+    branch: str = ""               # or the branch it pushed, if there is no PR
+    detail: str = ""
+
+
+class RemoteBuilder(ExternalBuilder):
+    """Runs ST-04 through an agent that works on the vendor's side and answers with a
+    pull request (Devin, Copilot coding agent).
+
+    ``invoke`` opens the remote task, waits up to ``timeout`` for it to stop, fetches
+    the pull request from ``origin`` and applies the pull request's own diff onto the
+    worktree. From there the shared machinery takes over: Develop is computed from
+    git, a protected path rolls the step back and fails, and nothing the agent says
+    about its work is evidence. On timeout the task is cancelled where the vendor
+    allows it, and Develop fails with no change.
+    """
+
+    remote_label = "remote task"
+
+    def __init__(self, root: str | pathlib.Path = ".", *, http: Any = None,
+                 sleep: Any = None, clock: Any = None,
+                 poll_seconds: float | None = None, repo: str | None = None,
+                 base_branch: str | None = None, **kwargs: Any):
+        kwargs.setdefault("timeout", float(os.getenv("KEELSPEC_REMOTE_TIMEOUT", REMOTE_TIMEOUT)))
+        super().__init__(root, **kwargs)
+        import time
+        self.http = http or _http_json
+        self.sleep = sleep or time.sleep
+        self.clock = clock or time.monotonic
+        self.poll_seconds = poll_seconds if poll_seconds is not None else float(
+            os.getenv("KEELSPEC_REMOTE_POLL_SECONDS", POLL_SECONDS))
+        self._repo = repo
+        self._base_branch = base_branch
+        self.remote: dict = {}        # the last task and pull request, for the run record
+
+    # ── what a subclass provides ─────────────────────────────────────────────
+    def start(self, prompt: str) -> dict:
+        """Open the remote task. Return a handle with at least ``id`` and ``url``."""
+        raise NotImplementedError
+
+    def poll(self, handle: dict) -> RemoteState:
+        raise NotImplementedError
+
+    def cancel(self, handle: dict) -> bool:
+        """Stop the remote task if the vendor allows it. True if it was stopped."""
+        return False
+
+    # ── shared machinery ─────────────────────────────────────────────────────
+    def executable(self) -> list[str]:
+        return [self.name]
+
+    def probe_version(self) -> str:
+        return "remote"
+
+    @property
+    def repo(self) -> str:
+        if self._repo is None:
+            self._repo = os.getenv("KEELSPEC_GITHUB_REPO") or _github_repo(
+                _git(self.root, "remote", "get-url", "origin", check=False)) or ""
+        if not self._repo:
+            raise BuilderError(f"{self.name}: cannot tell which GitHub repository to use; "
+                               "set KEELSPEC_GITHUB_REPO=owner/repo or add an origin remote")
+        return self._repo
+
+    @property
+    def base_branch(self) -> str:
+        if self._base_branch is None:
+            self._base_branch = os.getenv("KEELSPEC_BASE_BRANCH") or "main"
+        return self._base_branch
+
+    def _env(self, name: str) -> str:
+        value = os.getenv(name, "").strip()
+        if not value:
+            raise BuilderError(f"{self.name}: set {name} in the environment")
+        return value
+
+    def invoke(self, prompt: str, cwd: pathlib.Path) -> tuple[str, dict]:
+        previous = self.remote.get("pr_url", "")
+        framed = REMOTE_INSTRUCTIONS.format(
+            protected=", ".join(self.protected),
+            continue_from=(f"\nThis is a repair. Push your fix to the pull request you "
+                           f"opened before, {previous}, rather than opening a new one.\n"
+                           if previous else "")) + self._task(prompt)
+        handle = self.start(framed)
+        self.remote = {"task": handle.get("id", ""), "task_url": handle.get("url", ""),
+                       "pr_url": previous}
+        started = self.clock()
+        state = RemoteState(done=False)
+        while True:
+            state = self.poll(handle)
+            if state.pr_url:
+                self.remote["pr_url"] = state.pr_url
+            if state.done:
+                break
+            if self.clock() - started >= self.timeout:
+                stopped = self.cancel(handle)
+                raise BuilderError(
+                    f"{self.name}: no result within {int(self.timeout)}s; the "
+                    f"{self.remote_label} {handle.get('url') or handle.get('id')} was "
+                    f"{'stopped' if stopped else 'left running (it cannot be stopped from here)'}"
+                    f", and Develop made no change")
+            self.sleep(self.poll_seconds)
+        if not state.ok:
+            raise BuilderError(f"{self.name}: the {self.remote_label} "
+                               f"{handle.get('url') or handle.get('id')} ended without a "
+                               f"result ({state.detail or 'no detail'})")
+        number = state.pr_number or _pr_number(state.pr_url) or _pr_number(previous)
+        if number is None and not state.branch:
+            raise BuilderError(f"{self.name}: the {self.remote_label} finished without "
+                               f"opening a pull request ({state.detail or 'no detail'})")
+        self._take(cwd, number, state.branch)
+        self.remote["pr_url"] = self.remote.get("pr_url") or (
+            f"https://github.com/{self.repo}/pull/{number}" if number else "")
+        return state.detail, {}
+
+    def run(self, station: Station, prompt: str, schema: dict | None = None) -> dict:
+        if station.id == "ST-04b" or (station.id == "ST-04" and schema is CLEAN_SCHEMA):
+            # Clean is an optional tidy-up; opening a second remote task (and paying
+            # for it) to simplify a pull request is not worth it. Nothing changes.
+            return {"files_changed": [], "simplifications": [], "behaviour_preserved": True,
+                    "notes": f"Clean is skipped for the remote {self.name} builder"}
+        out = super().run(station, prompt, schema)
+        if station.id == "ST-04" and self.steps:
+            self.steps[-1]["remote"] = dict(self.remote)
+        return out
+
+    @staticmethod
+    def _task(prompt: str) -> str:
+        # The local framing asks for a JSON reply and forbids commits; a remote agent
+        # must commit and open a pull request, so only the task itself is passed on.
+        marker = "The task:\n\n"
+        return prompt.split(marker, 1)[1] if marker in prompt else prompt
+
+    def _take(self, cwd: pathlib.Path, number: int | None, branch: str) -> None:
+        """Make the worktree hold the base plus the pull request's own diff."""
+        wt = self._ensure_worktree()
+        ref = f"refs/pull/{number}/head" if number else f"refs/heads/{branch}"
+        head = self._fetch(wt, ref)
+        base = self._fetch(wt, f"refs/heads/{self.base_branch}", required=False)
+        fork = _git(wt.dir, "merge-base", head, base, check=False).strip() if base else ""
+        # Bytes end to end: a text pipe would rewrite line endings on Windows, and a
+        # file's own CRLFs are content.
+        patch = subprocess.run(["git", "diff", "--binary", fork or wt.base_commit, head],
+                               cwd=wt.dir, capture_output=True, check=False).stdout
+        _git(wt.dir, "read-tree", "--reset", "-u", wt.base_tree)
+        _git(wt.dir, "clean", "-fdq")
+        if not patch.strip():
+            return
+        # Applied to the index, not the files: blobs there are stored as committed, so
+        # line-ending conversion in the checkout cannot make a good patch fail.
+        proc = subprocess.run(["git", "apply", "--cached", "--whitespace=nowarn", "-"],
+                              cwd=wt.dir, input=patch, capture_output=True)
+        if proc.returncode != 0:
+            _git(wt.dir, "read-tree", "--reset", "-u", wt.tree)
+            _git(wt.dir, "clean", "-fdq")
+            why = proc.stderr.decode("utf-8", errors="replace").strip()[:300]
+            raise BuilderError(f"{self.name}: the pull request does not apply to this "
+                               f"checkout ({why}); update your branch from "
+                               f"{self.base_branch} and run again")
+        applied = _git(wt.dir, "write-tree").strip()
+        _git(wt.dir, "read-tree", "--reset", wt.base_tree)        # index back to the base
+        _git(wt.dir, "read-tree", "--reset", "-u", applied)       # then move files to it
+
+    def _fetch(self, wt: Worktree, ref: str, *, required: bool = True) -> str:
+        proc = subprocess.run(["git", "fetch", "--no-tags", "--quiet", "origin", ref],
+                              cwd=wt.dir, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
+        if proc.returncode != 0:
+            if not required:
+                return ""
+            raise BuilderError(f"{self.name}: cannot fetch {ref} from origin: "
+                               f"{proc.stderr.strip()[:300]}")
+        return _git(wt.dir, "rev-parse", "FETCH_HEAD").strip()
+
+    def describe(self) -> dict:
+        return {**super().describe(), "remote": dict(self.remote)}
+
+
+class DevinBuilder(RemoteBuilder):
+    """Devin, through the v3 sessions API. Needs ``DEVIN_API_KEY`` (a service user or
+    personal token with permission to use sessions) and ``DEVIN_ORG_ID``."""
+
+    name = "devin"
+    vendor = "cognition"
+    remote_label = "Devin session"
+    API = "https://api.devin.ai/v3/organizations"
+    # status values after which the session is not working any more
+    STOPPED = frozenset({"exit", "error", "suspended"})
+
+    def _url(self, *parts: str) -> str:
+        return "/".join([os.getenv("KEELSPEC_DEVIN_API") or self.API,
+                         self._env("DEVIN_ORG_ID"), "sessions", *parts])
+
+    def _auth(self) -> dict:
+        return {"Authorization": f"Bearer {self._env('DEVIN_API_KEY')}"}
+
+    def _call(self, method: str, url: str, body: Any = None) -> dict:
+        status, data = self.http(method, url, self._auth(), body)
+        if status >= 400 or not isinstance(data, dict):
+            detail = data.get("detail") or data.get("title") if isinstance(data, dict) else data
+            raise BuilderError(f"devin: {method} {url.rsplit('/', 2)[-2:]} returned HTTP "
+                               f"{status}: {str(detail)[:300]}")
+        return data
+
+    def start(self, prompt: str) -> dict:
+        data = self._call("POST", self._url(), {
+            "prompt": prompt, "repos": [self.repo], "title": "KeelSpec ST-04 Develop",
+            "tags": ["keelspec"]})
+        sid = str(data.get("session_id") or "")
+        if not sid:
+            raise BuilderError("devin: the new session has no session_id")
+        return {"id": sid if sid.startswith("devin-") else f"devin-{sid}",
+                "url": str(data.get("url") or "")}
+
+    def poll(self, handle: dict) -> RemoteState:
+        data = self._call("GET", self._url(handle["id"]))
+        status, detail = str(data.get("status") or ""), str(data.get("status_detail") or "")
+        prs = [p for p in data.get("pull_requests") or [] if isinstance(p, dict) and p.get("pr_url")]
+        pr_url = str(prs[-1]["pr_url"]) if prs else ""
+        if status == "running" and detail == "finished":
+            return RemoteState(True, True, pr_url, detail="finished")
+        if status in self.STOPPED:
+            # A session that stopped with a pull request has delivered; one that
+            # stopped without one, or on an error, has not.
+            ok = status != "error" and bool(pr_url)
+            return RemoteState(True, ok, pr_url, detail=f"{status}: {detail or 'no detail'}")
+        if detail in ("waiting_for_user", "waiting_for_approval"):
+            return RemoteState(True, bool(pr_url), pr_url,
+                               detail=f"Devin is {detail.replace('_', ' ')}")
+        return RemoteState(False, True, pr_url, detail=f"{status}: {detail}")
+
+    def cancel(self, handle: dict) -> bool:
+        try:
+            self._call("DELETE", self._url(handle["id"]))
+            return True
+        except BuilderError:
+            return False
+
+
+class CopilotBuilder(RemoteBuilder):
+    """GitHub Copilot coding agent, through the Agent Tasks API. Needs ``GITHUB_TOKEN``
+    (or ``GH_TOKEN``): a user token with the Agent tasks permission on the repository,
+    and a Copilot plan that includes the coding agent."""
+
+    name = "copilot"
+    vendor = "github"
+    remote_label = "Copilot task"
+    API = "https://api.github.com"
+    FAILED = frozenset({"failed", "timed_out", "cancelled"})
+    STOPPED = frozenset({"completed", "idle", "waiting_for_user"})
+
+    def __init__(self, root: str | pathlib.Path = ".", **kwargs: Any):
+        super().__init__(root, **kwargs)
+        self._pr_cache: dict[int, int] = {}
+
+    def _auth(self) -> dict:
+        token = os.getenv("GITHUB_TOKEN", "").strip() or os.getenv("GH_TOKEN", "").strip()
+        if not token:
+            raise BuilderError("copilot: set GITHUB_TOKEN (or GH_TOKEN) in the environment")
+        return {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2026-03-10"}
+
+    def _url(self, *parts: str) -> str:
+        return "/".join([os.getenv("KEELSPEC_GITHUB_API") or self.API,
+                         "agents", "repos", self.repo, "tasks", *parts])
+
+    def _call(self, method: str, url: str, body: Any = None) -> dict:
+        status, data = self.http(method, url, self._auth(), body)
+        if status >= 400 or not isinstance(data, dict):
+            detail = data.get("message") if isinstance(data, dict) else data
+            raise BuilderError(f"copilot: {method} agent task returned HTTP {status}: "
+                               f"{str(detail)[:300]}")
+        return data
+
+    def start(self, prompt: str) -> dict:
+        body: dict = {"prompt": prompt, "base_ref": self.base_branch,
+                      "create_pull_request": True}
+        if self.remote.get("branch"):
+            body["head_ref"] = self.remote["branch"]     # a repair continues the branch
+        data = self._call("POST", self._url(), body)
+        tid = str(data.get("id") or "")
+        if not tid:
+            raise BuilderError("copilot: the new task has no id")
+        return {"id": tid, "url": str(data.get("html_url") or "")
+                or f"https://github.com/{self.repo} (agent task {tid})"}
+
+    def _pr_from_artifact(self, pull_id: Any) -> int | None:
+        """The pull request number for a task's ``pull`` artifact. Its ``data.id`` is
+        documented only as an int64, so it is matched against the repository's pull
+        requests by database id first, then by number."""
+        try:
+            wanted = int(pull_id)
+        except (TypeError, ValueError):
+            return None
+        if wanted in self._pr_cache:
+            return self._pr_cache[wanted]
+        status, pulls = self.http(
+            "GET", f"{os.getenv('KEELSPEC_GITHUB_API') or self.API}/repos/{self.repo}/pulls"
+                   f"?state=all&sort=created&direction=desc&per_page=50", self._auth(), None)
+        found = None
+        if status < 400 and isinstance(pulls, list):
+            found = next((p.get("number") for p in pulls if p.get("id") == wanted), None) \
+                or next((p.get("number") for p in pulls if p.get("number") == wanted), None)
+        if found:
+            self._pr_cache[wanted] = int(found)
+        return int(found) if found else None
+
+    def poll(self, handle: dict) -> RemoteState:
+        data = self._call("GET", self._url(handle["id"]))
+        state = str(data.get("state") or "")
+        number, branch = None, ""
+        for art in data.get("artifacts") or []:
+            if not isinstance(art, dict):
+                continue
+            info = art.get("data") or {}
+            if art.get("type") == "pull" and info.get("id") is not None:
+                number = self._pr_from_artifact(info["id"]) or number
+            elif info.get("head_ref"):
+                branch = str(info["head_ref"])
+        if branch:
+            self.remote["branch"] = branch
+        pr_url = f"https://github.com/{self.repo}/pull/{number}" if number else ""
+        if state in self.FAILED:
+            return RemoteState(True, False, pr_url, number, branch, f"task {state}")
+        if state in self.STOPPED:
+            return RemoteState(True, bool(number or branch), pr_url, number, branch,
+                               f"task {state}")
+        return RemoteState(False, True, pr_url, number, branch, f"task {state}")
+
+
 BUILDERS = {"keelspec": KeelSpecBuilder, "claude-code": ClaudeCodeBuilder,
-            "codex": CodexBuilder}
+            "codex": CodexBuilder, "devin": DevinBuilder, "copilot": CopilotBuilder}

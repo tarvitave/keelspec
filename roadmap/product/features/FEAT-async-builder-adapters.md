@@ -1,7 +1,7 @@
 ---
 id: FEAT-async-builder-adapters
 title: Asynchronous builder adapters at ST-04 Develop (Devin, Copilot coding agent)
-status: idea
+status: shipped
 outcome: OUT-agent-changes-pass-risk-review
 nfrs: [NFR-external-builder-contained]
 customer_impact: medium

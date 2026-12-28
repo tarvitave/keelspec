@@ -326,8 +326,33 @@ with its shell and web tools disabled; Codex runs in its own `workspace-write`
 sandbox. When the builder and the critics share a vendor, the run says so; add
 `--cross-provider` for a critic outside the builder's family.
 
-Devin and Copilot's coding agent work asynchronously, through a pull request, and
-are not supported yet.
+### Remote builders: Devin and Copilot coding agent
+
+```bash
+export DEVIN_API_KEY=... DEVIN_ORG_ID=org-...      # or, for Copilot: GITHUB_TOKEN=...
+keelspec orchestrate FEAT-refunds --builder devin   # or: --builder copilot
+```
+
+These agents work on the vendor's side and answer with a pull request, so Develop
+opens the remote task (a Devin session, or a Copilot agent task), waits for it to stop,
+and fetches the pull request from `origin`. The same rules then apply:
+
+- **Only the pull request's own diff counts.** It is applied onto a throwaway worktree
+  at `HEAD`, and what changed is read from git, never from the agent's description.
+- A pull request that touches a **protected path** fails Develop, as for a local
+  builder.
+- **On timeout, Develop fails with no change.** A Devin session is terminated; a
+  Copilot task cannot be stopped through the API, and the run says it was left
+  running. The default wait is 90 minutes (`KEELSPEC_REMOTE_TIMEOUT`, in seconds).
+- A repair asks the agent to push its fix to the same pull request.
+- The run record names the builder, the remote task and the pull request.
+- Clean is skipped, so an optional tidy-up never opens a second paid task.
+
+The repository comes from the `origin` remote (or `KEELSPEC_GITHUB_REPO=owner/repo`),
+and pull requests are measured against `main` (or `KEELSPEC_BASE_BRANCH`). Devin needs
+a v3 service user or personal token that may use sessions. Copilot needs a user token
+with the Agent tasks permission and a Copilot plan that includes the coding agent.
+KeelSpec reads these credentials from the environment and never stores them.
 
 ### A critic that does not share the builder's blind spots
 
