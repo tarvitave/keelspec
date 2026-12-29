@@ -24,6 +24,8 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-29
+
 ### Added
 
 - **Slop signals in every change.** The line counts, from the diff and with no model:
@@ -1012,7 +1014,8 @@ verified by a byte-identical parity test.
 - LGPL-3.0-or-later: copyleft on the engine, and importing it as a library does not
   place your project under the LGPL.
 
-[Unreleased]: https://github.com/tarvitave/keelspec/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/tarvitave/keelspec/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/tarvitave/keelspec/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/tarvitave/keelspec/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/tarvitave/keelspec/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/tarvitave/keelspec/compare/v1.5.0...v1.6.0
