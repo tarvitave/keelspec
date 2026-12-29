@@ -81,6 +81,11 @@ CODES: dict[str, str] = {
                 "data class the tool does not declare"),
     "PAC-094": ("a require_approval policy covers a money operation that lists no "
                 "approval_summary, so its approvers see none of its arguments (warning)"),
+    # 095-096: slop signals and the highest tier's mutation default (FEAT-slop-signals)
+    "PAC-095": ("slop signal config is malformed: an unknown signal in limits, block or "
+                "ignore, a waiver with no reason, or an invalid min_lines or limit"),
+    "PAC-096": ("the highest risk tier requires no mutation evidence and does not waive it "
+                "(warning; an error from the next release)"),
 }
 
 # The block policy (I-3: codes are API, so numbers are allocated before they are used).

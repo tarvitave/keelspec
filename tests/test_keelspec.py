@@ -320,7 +320,7 @@ def test_pipeline_runs_the_stations_in_order():
         "ST-01", "ST-02", "ST-03", "ST-04", "ST-04b", "ST-05"]
     # every lens ran, and none of them shipped an opinion it did not have
     assert [v.lens for v in report.verdicts] == [
-        "correctness", "coverage", "security", "reproduce", "integrity"]
+        "correctness", "coverage", "security", "reproduce", "integrity", "slop"]
     assert report.repair_rounds == 0
 
 
@@ -537,7 +537,7 @@ def test_cross_provider_verdict_joins_the_refute_logic():
     report = Orchestrator(StubRunner(), extra_lens=refusing_lens,
                           max_repair=1).run("FEAT-refunds")
 
-    assert len(report.verdicts) == 6                      # five native + one diverse
+    assert len(report.verdicts) == 7                      # six native + one diverse
     assert report.status == "refuted"
     assert report.repair_rounds == 1
     assert [v.lens for v in report.blocking] == ["cross-provider(openrouter)"]
@@ -792,7 +792,7 @@ def test_cli_orchestrate_dry_run_needs_no_network(tmp_path, capsys):
     report = json.loads(capsys.readouterr().out)
     assert report["status"] == "proposed"
     assert [v["lens"] for v in report["verdicts"]] == [
-        "correctness", "coverage", "security", "reproduce", "integrity"]
+        "correctness", "coverage", "security", "reproduce", "integrity", "slop"]
 
 
 def test_cli_rejects_a_malformed_resolve_flag(tmp_path, capsys):

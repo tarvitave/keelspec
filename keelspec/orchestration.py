@@ -66,7 +66,7 @@ ROSTER: tuple[Station, ...] = (
     Station("ST-04c", "Tools", "servers and fixtures an agent needs", MACHINE),
     Station("ST-05", "Test", "coverage, by a separate author", AGENT,
             "claude-opus-5", "high"),
-    Station("ST-06", "Verify", "5 refuting lenses", AGENT, "claude-opus-5", "high"),
+    Station("ST-06", "Verify", "6 refuting lenses", AGENT, "claude-opus-5", "high"),
     # Inserted for the same reason as ST-04b. Runs only when Verify refutes, and
     # decides whether a retry is even the right response: a defective requirement
     # repaired twice is still a defective requirement.
@@ -88,7 +88,9 @@ BY_ID = {s.id: s for s in ROSTER}
 # ── the refuting lenses ──────────────────────────────────────────────────────
 # The first four are the spec's wording. They ask whether the change matches its
 # locked specification; `integrity` asks whether the specification's world survives
-# the change -- the business flow around it, not just the criteria inside it.
+# the change -- the business flow around it, not just the criteria inside it; `slop`
+# asks whether the code is worth keeping (FEAT-slop-signals). The deterministic
+# `slop-signals` lens counts the same failures; this one judges what a count cannot.
 LENSES: tuple[tuple[str, str], ...] = (
     ("correctness",
      "Does the work actually satisfy every acceptance criterion? Find an input or "
@@ -111,6 +113,12 @@ LENSES: tuple[tuple[str, str], ...] = (
      "and every rule, constraint and nonfunctional requirement in the product "
      "context. Name a real business scenario that the change breaks or leaves "
      "unhandled, even though every criterion passes."),
+    ("slop",
+     "Is this code worth keeping? Find code that duplicates something the repository "
+     "already has, error handling that hides a failure (a catch-all that passes, logs "
+     "or returns a default), padding (comments or code that restate what is already "
+     "there, unused parameters, dead branches), and tests that would still pass with "
+     "the behaviour removed. Name the file and what should replace it."),
 )
 LENS_NAMES = tuple(name for name, _ in LENSES)
 
@@ -357,6 +365,8 @@ class RunReport:
     checks: dict[str, Any] = dataclasses.field(default_factory=dict)
     # Required evidence for the tier: id, result, binding and counts per source.
     evidence: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    # Slop signals for the change: counts, limits, warn or block, and file:line hits.
+    slop: dict[str, Any] = dataclasses.field(default_factory=dict)
 
     @property
     def blocking(self) -> list[Verdict]:
@@ -391,8 +401,8 @@ class RunReport:
             out["usage"] = self.usage
         # Only when present, so a run record from a project that declares no
         # context keeps the shape it always had.
-        for key in ("change", "approval", "checks", "evidence", "advisory", "assumed",
-                    "context"):
+        for key in ("change", "approval", "checks", "evidence", "slop", "advisory",
+                    "assumed", "context"):
             if getattr(self, key):
                 out[key] = getattr(self, key)
         return out

@@ -42,7 +42,7 @@ KeelSpec owns the three things a builder should not own about its own
  Deterministic first, then a person.
  `keelspec validate` calls no model. The same tree gets the same
  `PAC-NNN` verdict on every pull request, and the exit code is the
- contract. Inside the line, five critics try to refute each change, with an optional
+ contract. Inside the line, six critics try to refute each change, with an optional
  sixth on a different model provider.
  Nothing auto-merges. A human does.
 
@@ -75,7 +75,7 @@ Ten stations from a written-down story to production. KeelSpec automates
  agent
 1. ST-06
  Verify
- 5 refuting lenses
+ 6 refuting lenses
  agent**ST-06b** Triage · why it failed
 
 Triage sends only an
@@ -132,6 +132,10 @@ Ignore the happy path: concurrency, partial failure, retries / idempotency, roll
 
 Every criterion passes — so which business scenario, exception path or downstream consumer does it still break?
 
+### slop
+
+Is it worth keeping? Duplication, error handling that hides a failure, padding, and tests that pass with the behaviour removed.
+
 `--cross-provider` adds a verdict from a model outside the builder's family,
  so it cannot share the builder's blind spots. It sees a diff summary and test notes,
  **without** product context. If the call fails, it abstains rather than
@@ -179,7 +183,7 @@ Devin, Factory.ai, Claude Code, Codex and Copilot's coding agent build
 - Typed, versioned intent the change is judged against, with `PAC-060`
  on drift.
 - A gate that calls no model and belongs to no agent vendor or model provider.
-- Five refuting critics, an optional sixth on a different model provider, and
+- Six refuting critics, an optional seventh on a different model provider, and
  triage before repair.
 - Evidence records that are verified by recomputation.
 - All of it in your repo and your CI: `pip install keelspec`, a GitHub
