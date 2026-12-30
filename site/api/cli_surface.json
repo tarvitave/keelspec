@@ -157,7 +157,8 @@
       "flags": [
         "--base",
         "--feature",
-        "--json"
+        "--json",
+        "--tier"
       ],
       "help": "count slop signals in the change: duplication, hidden failures, hollow or deleted tests (warns; exit 1 only for a blocked signal)"
     },

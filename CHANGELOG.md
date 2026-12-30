@@ -39,6 +39,36 @@ A pack never ships a code outside its block, so two packs can never collide.
   and the server exited before the handshake. The unpublished 0.1.0 VS Code client
   never started for this reason; 1.0.0 no longer passes the flag, so it works with
   older `keelspec` too.
+- **The release check no longer fails on release day.** "Released codes still mean
+  what they meant" compared the checkout with the newest version on PyPI. On a
+  release PR or tag push that is the version being released: PyPI's JSON listed it
+  before pip's index could install it, so the job failed until it was rerun, and when
+  it did run it compared the release with itself. It now compares with the newest
+  release that is not the checkout's own version, skipping yanked, empty and
+  pre-release versions, and retries the install if the index is still catching up.
+
+## [1.9.1] - 2026-12-30
+
+### Added
+
+- **`keelspec slop --tier NAME`** applies a tier's `slop.block` and `slop.ignore` by
+  name, so a repository whose changes have no feature can still block a signal in CI.
+  Giving it with `--feature`, or naming a tier that is not declared, exits 2.
+
+### Fixed
+
+- **Slop signals see Deno and Swift tests.** `*_test.ts` (and `.js`, `.tsx`, `.mjs`)
+  and `*Tests.swift` are test files; `Deno.test(...)`, `t.step(...)`, XCTest's
+  `func test...()` and Swift Testing's `@Test func` are test names; Deno's
+  `assertEquals`-style asserts, `XCTAssert...`, `XCTFail`, `#expect` and `#require`
+  are assertions. `assertExists`, a bare `assert(x)`, `XCTAssertNotNil`,
+  `XCTAssertNoThrow`, a one-name `XCTAssertTrue(x)` and `#expect(x != nil)` count as
+  existence checks. Before this, deleting a test or weakening an assertion in those
+  files was not counted.
+- **Swift catch-alls.** An empty or log-only `catch {` or `catch let e {` is
+  `error_masking`, as in TypeScript; a pattern such as `catch is CancellationError`
+  handles one failure on purpose and is not. `return nil` and `return [:]` are quiet
+  returns.
 
 ## [1.9.0] - 2026-12-29
 
@@ -1030,7 +1060,8 @@ verified by a byte-identical parity test.
 - LGPL-3.0-or-later: copyleft on the engine, and importing it as a library does not
   place your project under the LGPL.
 
-[Unreleased]: https://github.com/tarvitave/keelspec/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/tarvitave/keelspec/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/tarvitave/keelspec/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/tarvitave/keelspec/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/tarvitave/keelspec/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/tarvitave/keelspec/compare/v1.6.0...v1.7.0
