@@ -24,6 +24,8 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-30
+
 ### Added
 
 - **`keelspec slop --tier NAME`** applies a tier's `slop.block` and `slop.ignore` by
