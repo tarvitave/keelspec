@@ -24,6 +24,16 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The release check no longer fails on release day.** "Released codes still mean
+  what they meant" compared the checkout with the newest version on PyPI. On a
+  release PR or tag push that is the version being released: PyPI's JSON listed it
+  before pip's index could install it, so the job failed until it was rerun, and when
+  it did run it compared the release with itself. It now compares with the newest
+  release that is not the checkout's own version, skipping yanked, empty and
+  pre-release versions, and retries the install if the index is still catching up.
+
 ## [1.9.1] - 2026-12-30
 
 ### Added
