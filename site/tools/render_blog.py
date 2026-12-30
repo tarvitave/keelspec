@@ -56,6 +56,8 @@ FOOTER = """<footer class="footer">
           <li><a href="/playground.html">Playground: run it live</a></li>
           <li><a href="/factory.html">The factory: AI approval and batches</a></li>
           <li><a href="/compare.html">How it compares</a></li>
+          <li><a href="/vscode.html">VS Code extension</a></li>
+          <li><a href="/jetbrains.html">JetBrains plugin</a></li>
           <li><a href="/#diagnostics">Diagnostic codes</a></li>
           <li><a href="/blog/">Blog</a></li>
           <li><a href="/newsletters/">Newsletters</a></li>

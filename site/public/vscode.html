@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeelSpec for VS Code — KeelSpec</title>
+<meta name="description" content="Diagnostics, completion and navigation for your product/ tree in VS Code, Cursor and Windsurf, from the same gate CI runs. Install, commands and settings.">
+<link rel="canonical" href="https://keelspec.com/vscode.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="KeelSpec for VS Code — KeelSpec">
+<meta property="og:description" content="Diagnostics, completion and navigation for your product/ tree in VS Code, Cursor and Windsurf, from the same gate CI runs. Install, commands and settings.">
+<meta property="og:url" content="https://keelspec.com/vscode.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://keelspec.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23191919'/><path d='M10.5 21.5 L17 28 L29.5 12.5' fill='none' stroke='%23fbcc00' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='10.5' cy='21.5' r='3.6' fill='%23fff'/><circle cx='29.5' cy='12.5' r='3.6' fill='%2300b67a'/></svg>">
+<link rel="stylesheet" href="/styles.css?v=53dfe92b68">
+<link rel="stylesheet" href="/blog.css?v=ba5a65da21">
+
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+    <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span></button>
+    <nav class="nav-links" id="navLinks">
+      <a href="/#how">How it works</a>
+      <a href="/lifecycle.html">Lifecycle</a>
+      <a href="/learn/">Learn</a>
+      <a href="/playground.html">Playground</a>
+      <a href="/factory.html">Factory</a>
+      <a href="/#diagnostics">Diagnostics</a>
+      <a href="/blog/">Blog</a>
+      <a href="/#faq">FAQ</a>
+      <a href="https://github.com/tarvitave/keelspec">GitHub</a>
+      <a class="btn btn-primary nav-cta" href="/#start">Get started</a>
+    </nav>
+  </div>
+</header>
+<main class="section">
+  <div class="wrap prose">
+    
+<span class="eyebrow">Editors</span>
+<h1>KeelSpec for VS Code</h1>
+<p class="lede">Your <code>product/</code> tree checked as you write it: diagnostics,
+completion and navigation from the same gate CI runs. Works in VS Code, and in Cursor,
+Windsurf and VSCodium through Open VSX.</p>
+
+<h2>Install</h2>
+<p><strong>1. The server.</strong> The extension is a client; the server is the Python
+package, with its language-server extra:</p>
+<pre><code>pip install &#x27;keelspec[lsp]&#x27;</code></pre>
+<p><strong>2. The extension.</strong> In the Extensions view, search for
+<strong>KeelSpec</strong> and install the one published by <code>tarvitave</code>. Or
+from a terminal:</p>
+<pre><code>code --install-extension tarvitave.keelspec</code></pre>
+<p>Listings: <a href="https://marketplace.visualstudio.com/items?itemName=tarvitave.keelspec">Visual Studio Marketplace</a>
+and <a href="https://open-vsx.org/extension/tarvitave/keelspec">Open VSX</a> (Cursor,
+Windsurf, VSCodium, Gitpod).</p>
+<p>It switches on in any folder that contains a <code>product.config.yaml</code>.
+The status bar shows <strong>KeelSpec</strong> with a tick once the server is running.
+If <code>keelspec</code> isn't on your PATH, it tells you how to install it.</p>
+
+<h2>What it does</h2>
+<ul>
+<li><strong>Diagnostics.</strong> Every <code>PAC-NNN</code> the gate reports, on the
+line that caused it, as soon as you save. <code>constraints: [CON-residency-pen]</code>
+turns red in the editor, not twenty minutes later in CI.</li>
+<li><strong>Completion.</strong> Field names for the artifact you're in. In a field's
+value, the ids of the type it must reference, or the members of its enum. Both come
+from the same config the gate reads, so an accepted completion can't be a broken
+reference (<code>PAC-020</code>) or an enum violation (<code>PAC-030</code>).</li>
+<li><strong>Hover.</strong> What an id means, and how many artifacts point at it.</li>
+<li><strong>Go to definition and find references.</strong> Jump to a rule, or see
+everything that would break if you retired it.</li>
+<li><strong>Symbols.</strong> Jump to any artifact id in the tree by name.</li>
+<li><strong>Commands.</strong> Run <code>validate</code>, <code>build</code>,
+<code>slop</code>, <code>runs</code> and <code>ui</code> without leaving the editor.
+The output is the CLI's own, word for word.</li>
+</ul>
+
+<h2>One judge</h2>
+<p>The plugin has no validation of its own. Everything it shows comes from
+<code>keelspec lsp</code> and the <code>keelspec</code> CLI, the same Python your CI
+runs, so the editor can never say green while the gate says <code>PAC-020</code>.</p>
+<p>The one thing to know: diagnostics come from the files <em>on disk</em>, the same
+bytes CI reads, so they refresh when you <strong>save</strong>, not on every keystroke.
+Completion, hover and navigation do read your unsaved text, because they answer
+"what is here?" rather than "is this allowed?".</p>
+<p>The server and the CLI run on your machine. The plugin sends nothing anywhere.</p>
+
+<h2>Commands</h2>
+<p>Open the Command Palette (<code>Ctrl+Shift+P</code>, or <code>Cmd+Shift+P</code> on
+a Mac) and type <strong>KeelSpec</strong>. Each command runs the CLI as a task in the
+terminal panel.</p>
+<table>
+<thead><tr><th>Command</th><th>Runs</th></tr></thead>
+<tbody>
+<tr><td>Validate the product graph</td><td><code>keelspec validate</code></td></tr>
+<tr><td>Rebuild the compiled bundle</td><td><code>keelspec build</code></td></tr>
+<tr><td>Show slop signals for the working tree</td><td><code>keelspec slop</code></td></tr>
+<tr><td>Show factory metrics (runs)</td><td><code>keelspec runs</code></td></tr>
+<tr><td>Open approvals, runs and evidence</td><td><code>keelspec ui --open</code></td></tr>
+<tr><td>Restart language server</td><td></td></tr>
+</tbody>
+</table>
+
+<h2>Settings</h2>
+<table>
+<thead><tr><th>Setting</th><th>Default</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><code>keelspec.enable</code></td><td><code>true</code></td><td>Run the server in
+this workspace.</td></tr>
+
+<tr><td><code>keelspec.path</code></td><td><code>keelspec</code></td><td>The command to run. An
+absolute path pins a virtualenv: <code>.venv/bin/keelspec</code>, or
+<code>.venv\Scripts\keelspec.exe</code> on Windows.</td></tr>
+<tr><td><code>keelspec.config</code></td><td><code>product.config.yaml</code></td><td>Path to the config,
+relative to the project root.</td></tr>
+<tr><td><code>keelspec.plugin</code></td><td>empty</td><td>Your project's plugin module or <code>.py</code>
+file, the <code>-p</code> flag. Or set <code>plugin:</code> in
+<code>product.config.yaml</code>, which every surface reads.</td></tr>
+
+</tbody>
+</table>
+<p>In a multi-root workspace the server starts in the folder that holds
+<code>product.config.yaml</code>.</p>
+
+<h2>Requirements</h2>
+<ul>
+<li>VS Code 1.90 or later, or an editor built on it that installs from Open VSX.</li>
+<li>Python 3.10 or later with <code>keelspec[lsp]</code> installed.</li>
+</ul>
+
+<p>Source: <a href="https://github.com/tarvitave/keelspec/tree/main/editors/vscode">editors/vscode</a>.
+Using IntelliJ IDEA, PyCharm or another JetBrains IDE? See the
+<a href="/jetbrains.html">JetBrains plugin</a>.</p>
+
+    <p style="margin-top:2.6rem"><a class="btn" href="/">Back to the front page</a></p>
+  </div>
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="logo" href="/" aria-label="KeelSpec home"><svg class="logo-glyph" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.6" y="1.6" width="36.8" height="36.8" rx="9" fill="#191919"/><path d="M10.5 21.5 L17 28 L29.5 12.5" fill="none" stroke="#fbcc00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="21.5" r="3.6" fill="#fff"/><circle cx="29.5" cy="12.5" r="3.6" fill="#00b67a"/></svg><span class="logo-word">KeelSpec</span></a>
+        <p class="footer-blurb">Product-as-code as a validated graph &mdash; for any project.
+          Typed artifacts in, a compiled bundle out, and a CI gate in between.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="/#how">How it works</a></li>
+          <li><a href="/lifecycle.html">Lifecycle</a></li>
+          <li><a href="/learn/">Learn: the pet store course</a></li>
+          <li><a href="/get-started.html">Get started: the demo</a></li>
+          <li><a href="/playground.html">Playground: run it live</a></li>
+          <li><a href="/factory.html">The factory: AI approval and batches</a></li>
+          <li><a href="/compare.html">How it compares</a></li>
+          <li><a href="/vscode.html">VS Code extension</a></li>
+          <li><a href="/jetbrains.html">JetBrains plugin</a></li>
+          <li><a href="/#diagnostics">Diagnostic codes</a></li>
+          <li><a href="/blog/">Blog</a></li>
+          <li><a href="/newsletters/">Newsletters</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li><a href="/who-we-are.html">Who we are</a></li>
+          <li><a href="/contact.html">Contact us</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec">GitHub</a></li>
+          <li><a href="https://pypi.org/project/keelspec/">PyPI</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="/privacy.html">Privacy policy</a></li>
+          <li><a href="/terms.html">Terms of use</a></li>
+          <li><a href="/sms-opt-in.html">SMS opt-in</a></li>
+          <li><a href="https://github.com/tarvitave/keelspec/blob/main/LICENSE">Apache-2.0</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-base">
+      <span>&copy; <span id="year">2026</span> KeelSpec. This blog is compiled and validated by KeelSpec itself. Built by <a href="https://tarvit.com/keelspec/">Colin Wynd</a>.</span>
+      <span><code style="font-family:var(--mono)">pip install keelspec</code></span>
+    </div>
+  </div>
+</footer>
+<script src="/main.js?v=83d8314a2b" defer></script>
+</body>
+</html>

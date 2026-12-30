@@ -24,6 +24,22 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added
+
+- **Editor plugins.** A VS Code extension (`editors/vscode/`, 1.0.0, for VS Code and,
+  through Open VSX, Cursor, Windsurf and VSCodium) and a JetBrains plugin
+  (`editors/jetbrains/`, 1.0.0, for IntelliJ IDEA, PyCharm and the other JetBrains IDEs
+  from 2025.3). Both are clients of `keelspec lsp`, and both run `validate`, `build`,
+  `slop`, `runs` and `ui --open` from the editor. Pages at keelspec.com/vscode.html and
+  keelspec.com/jetbrains.html.
+
+### Fixed
+
+- **`keelspec lsp` accepts `--stdio`.** Clients such as vscode-languageclient pass it,
+  and the server exited before the handshake. The unpublished 0.1.0 VS Code client
+  never started for this reason; 1.0.0 no longer passes the flag, so it works with
+  older `keelspec` too.
+
 ## [1.9.0] - 2026-12-29
 
 ### Added
