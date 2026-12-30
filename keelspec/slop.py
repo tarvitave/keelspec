@@ -15,7 +15,7 @@ Six signals:
 - ``error_masking``: a catch-all handler the change adds whose body only passes, logs,
   continues or returns a default (Python ``except:`` / ``except Exception`` /
   ``contextlib.suppress(Exception)``; an empty or log-only ``catch`` in JavaScript and
-  TypeScript, and ``.catch(() => {})``).
+  TypeScript, and ``.catch(() => {})``; an empty or log-only ``catch`` in Swift).
 - ``stubs``: ``raise NotImplementedError``, a "not implemented" throw, a ``TODO`` or
   ``FIXME`` marker, and a Python function whose body is only ``pass`` or ``...``
   (abstract methods and overloads excepted).
@@ -55,6 +55,7 @@ SOURCE_EXT = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".java", ".kt
               ".rb", ".cs", ".php", ".rs", ".swift", ".scala", ".c", ".h", ".cc", ".cpp",
               ".hpp"}
 JS_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
+SWIFT_EXT = {".swift"}
 SKIP_DIRS = {"node_modules", "dist", "build", "vendor", ".venv", "venv", "__pycache__",
              ".git", ".keelspec", "site-packages"}
 
@@ -205,8 +206,9 @@ def is_test_file(path: str) -> bool:
     name = p.name.lower()
     if any(part in {"tests", "test", "__tests__", "spec"} for part in p.parts[:-1]):
         return _ext(path) in SOURCE_EXT
+    # Deno names its tests ``*_test.ts``; XCTest and Swift Testing files ``*Tests.swift``.
     return bool(re.match(r"(test_.*\.py|.*_test\.py|.*_test\.go|.*\.(test|spec)\.[cm]?[jt]sx?|"
-                         r".*tests?\.(java|kt|cs))$", name))
+                         r".*_test\.[cm]?[jt]sx?|.*tests?\.(java|kt|cs|swift))$", name))
 
 
 def _read(root: pathlib.Path, rel: str) -> list[str] | None:
@@ -226,20 +228,33 @@ def _show(root, rev: str, rel: str) -> list[str] | None:
 
 # ── tests ────────────────────────────────────────────────────────────────────
 PY_TEST = re.compile(r"^\s*(?:async\s+)?def\s+(test\w*)\s*\(")
-JS_TEST = re.compile(r"""^\s*(?:it|test)(?:\.\w+)?\(\s*(['"`])(.+?)\1""")
+JS_TEST = re.compile(r"""^\s*(?:await\s+)?(?:Deno\.test|it|test|t\.step)(?:\.\w+)?\(\s*"""
+                     r"""(['"`])(.+?)\1""")
+# XCTest's ``func testX()``, and Swift Testing's ``@Test func x()`` on one line.
+SWIFT_TEST = re.compile(r"^\s*(?:@MainActor\s+)?(?:override\s+)?func\s+(test\w*)\s*\(")
+SWIFT_TESTING = re.compile(r"^\s*@Test\b.*?\bfunc\s+(\w+)\s*\(")
 GO_TEST = re.compile(r"^\s*func\s+(Test\w+)\s*\(")
 ASSERT = re.compile(r"(^\s*assert\b|\bself\.assert\w+\(|\bpytest\.raises\(|\.assert_\w+\(|"
                     r"\bexpect\(|\bassert\.\w+\(|\bassert\(|\bt\.(Error|Fatal)\w*\(|"
-                    r"\b(require|assert)\.\w+\(t,)")
+                    r"\b(require|assert)\.\w+\(t,|"
+                    # Deno's std/assert (assertEquals, assertRejects, ...), XCTest, Swift Testing.
+                    r"\bassert[A-Z]\w*\(|\bXCTAssert\w*\(|\bXCTFail\(|#expect\(|#require\()")
 HELPER = re.compile(r"\b\w*(assert|expect|check|verify)\w*\(", re.IGNORECASE)
 COMPARE = re.compile(r"(==|!=|<=|>=|<|>|\bnot\s+in\b|\bin\b)")
 WEAK_PY = (re.compile(r"^\s*assert\s+(.+?)\s+is\s+not\s+None\s*(,.*)?$"),
            re.compile(r"\bself\.assert(IsNotNone|True)\(\s*[\w\.\[\]'\"]+\s*\)"))
-WEAK_JS = re.compile(r"\.(toBeDefined|toBeTruthy)\(\)|\.not\.(toBeNull|toBeUndefined|toThrow)\(\)")
+WEAK_JS = re.compile(r"\.(toBeDefined|toBeTruthy)\(\)|\.not\.(toBeNull|toBeUndefined|toThrow)\(\)|"
+                     r"\bassertExists\(|\bassert\(\s*[\w\.\[\]'\"]+\s*\)")
+# Existence or bare truthiness in XCTest and Swift Testing.
+WEAK_SWIFT = re.compile(r"\bXCTAssertNotNil\(|\bXCTAssertNoThrow\(|"
+                        r"\bXCTAssertTrue\(\s*[\w\.\[\]]+\s*\)|"
+                        r"#expect\(\s*[\w\.\[\]]+\s*\)|#expect\(.+?\s*!=\s*nil\s*\)\s*$")
 
 
 def _test_name(line: str, ext: str) -> str | None:
-    for pattern in (PY_TEST, GO_TEST) if ext in {".py", ".go"} else (JS_TEST,):
+    patterns = ((PY_TEST, GO_TEST) if ext in {".py", ".go"}
+                else (SWIFT_TESTING, SWIFT_TEST) if ext in SWIFT_EXT else (JS_TEST,))
+    for pattern in patterns:
         m = pattern.match(line)
         if m:
             return m.group(m.lastindex or 1)
@@ -247,7 +262,7 @@ def _test_name(line: str, ext: str) -> str | None:
 
 
 def _weak(line: str) -> bool:
-    if WEAK_JS.search(line) or any(p.search(line) for p in WEAK_PY):
+    if WEAK_JS.search(line) or WEAK_SWIFT.search(line) or any(p.search(line) for p in WEAK_PY):
         return True
     m = re.match(r"^\s*assert\s+(.+?)\s*(,.*)?$", line)
     if m:
@@ -303,11 +318,14 @@ class Hit:
 
 
 QUIET = re.compile(r"^\s*(pass|\.\.\.|continue|return(\s+(None|False|0|''|\"\"|"
-                   r"\[\]|\{\}|\(\)|null|undefined))?;?|(\w+\.)*(log|logger|logging|"
+                   r"\[\]|\{\}|\(\)|\[:\]|null|nil|undefined))?;?|(\w+\.)*(log|logger|logging|"
                    r"console|warnings)\.\w+\(.*|print\(.*|\w*log\w*\(.*)\s*$", re.IGNORECASE)
 PY_CATCHALL = re.compile(r"^\s*except\s*(:|\(?\s*(Exception|BaseException)\b)")
 PY_SUPPRESS = re.compile(r"^\s*with\s.*\bsuppress\(\s*(Exception|BaseException)\s*\)")
 JS_CATCH = re.compile(r"\bcatch\s*(\([^)]*\))?\s*\{")
+# Swift's catch-alls: ``catch {`` and ``catch let error {``. A pattern (``catch is X``,
+# ``catch X.y``) handles one failure on purpose, like Python's ``except ValueError``.
+SWIFT_CATCH = re.compile(r"\bcatch(\s+let\s+\w+)?\s*\{")
 JS_PROMISE = re.compile(r"\.catch\(\s*(\(\s*\w*\s*\)|\w+)\s*=>\s*(\{\s*\}|null|undefined|"
                         r"void 0|\[\]|\{\s*\}|console\.\w+\([^)]*\))\s*\)")
 STUB = re.compile(r"^\s*raise\s+NotImplementedError\b|^\s*throw\s+new\s+\w*Error\(\s*['\"`]"
@@ -327,15 +345,16 @@ def _masking(f: FileDiff, post: list[str]) -> list[Hit]:
                 if not any(re.search(r"\braise\b", b) for b in body) and \
                         all(QUIET.match(b) or COMMENT.match(b) for b in body):
                     hits.append(Hit("error_masking", f.path, n))
-        elif ext in JS_EXT:
-            if JS_PROMISE.search(line):
+        elif ext in JS_EXT or ext in SWIFT_EXT:
+            catch = (SWIFT_CATCH if ext in SWIFT_EXT else JS_CATCH).search(line)
+            if ext in JS_EXT and JS_PROMISE.search(line):
                 hits.append(Hit("error_masking", f.path, n))
-            elif JS_CATCH.search(line):
-                tail = line[JS_CATCH.search(line).end():]
+            elif catch:
+                tail = line[catch.end():]
                 if re.match(r"\s*\}", tail):
                     hits.append(Hit("error_masking", f.path, n))
                     continue
-                at = JS_CATCH.search(line).start()
+                at = catch.start()
                 body = [b for b in _body(post, n, ext, at) if b.strip()]
                 if not any(re.search(r"\bthrow\b", b) for b in body) and \
                         all(QUIET.match(b) or COMMENT.match(b) for b in body):

@@ -24,6 +24,27 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added
+
+- **`keelspec slop --tier NAME`** applies a tier's `slop.block` and `slop.ignore` by
+  name, so a repository whose changes have no feature can still block a signal in CI.
+  Giving it with `--feature`, or naming a tier that is not declared, exits 2.
+
+### Fixed
+
+- **Slop signals see Deno and Swift tests.** `*_test.ts` (and `.js`, `.tsx`, `.mjs`)
+  and `*Tests.swift` are test files; `Deno.test(...)`, `t.step(...)`, XCTest's
+  `func test...()` and Swift Testing's `@Test func` are test names; Deno's
+  `assertEquals`-style asserts, `XCTAssert...`, `XCTFail`, `#expect` and `#require`
+  are assertions. `assertExists`, a bare `assert(x)`, `XCTAssertNotNil`,
+  `XCTAssertNoThrow`, a one-name `XCTAssertTrue(x)` and `#expect(x != nil)` count as
+  existence checks. Before this, deleting a test or weakening an assertion in those
+  files was not counted.
+- **Swift catch-alls.** An empty or log-only `catch {` or `catch let e {` is
+  `error_masking`, as in TypeScript; a pattern such as `catch is CancellationError`
+  handles one failure on purpose and is not. `return nil` and `return [:]` are quiet
+  returns.
+
 ## [1.9.0] - 2026-12-29
 
 ### Added
