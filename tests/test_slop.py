@@ -184,6 +184,109 @@ def test_hollow_javascript_tests(tmp_path):
     assert _hits(out, "hollow_tests") == [("web/a.test.ts", 1)]
 
 
+@pytest.mark.parametrize("path,test_file", [
+    ("supabase/functions/_shared/ai_test.ts", True),          # Deno
+    ("lib/parse_test.js", True),
+    ("ios/AppTests/CampaignTests.swift", True),               # XCTest
+    ("ios/App/Campaign.swift", False),
+    ("src/latest.ts", False),
+    ("src/contest.ts", False),
+])
+def test_deno_and_swift_test_files(path, test_file):
+    assert slop.is_test_file(path) is test_file
+
+
+DENO = """\
+import { assertEquals } from "jsr:@std/assert";
+Deno.test("totals add up", () => {
+  assertEquals(total([1, 2]), 3);
+});
+Deno.test("an empty list is zero", () => {
+  assertEquals(total([]), 0);
+});
+"""
+
+
+def test_a_deleted_deno_test_and_a_weakened_deno_assertion(tmp_path):
+    root = _repo(tmp_path, {"fn/total_test.ts": DENO})
+    out = _change(root, {"fn/total_test.ts": DENO.split('Deno.test("an empty')[0]})
+    assert _hits(out, "tests_deleted") == [("fn/total_test.ts", 5)]
+    out = _change(root, {"fn/total_test.ts": DENO.replace(
+        "assertEquals(total([1, 2]), 3);", "assertExists(total([1, 2]));")})
+    assert out["counts"]["assertions_weakened"] == 1
+    out = _change(root, {"fn/total_test.ts": DENO.replace(
+        "assertEquals(total([1, 2]), 3);", "assertEquals(3, total([1, 2]));")})
+    assert out["counts"]["assertions_weakened"] == 0
+
+
+@pytest.mark.parametrize("body,hollow", [
+    ('  assertEquals(total([1]), 1);\n', False),
+    ('  await assertRejects(() => load("x"));\n', False),
+    ('  assertExists(total([1]));\n', True),
+    ('  assert(total);\n', True),
+    ('  total([1]);\n', True),
+])
+def test_hollow_deno_tests(tmp_path, body, hollow):
+    root = _repo(tmp_path, {"fn/a_test.ts": "export {};\n"})
+    out = _change(root, {"fn/a_test.ts": 'Deno.test("new", async () => {\n' + body + "});\n"})
+    assert out["counts"]["hollow_tests"] == (1 if hollow else 0), body
+
+
+SWIFT = """\
+import XCTest
+final class TotalTests: XCTestCase {
+    func testTotals() {
+        XCTAssertEqual(total([1, 2]), 3)
+    }
+    func testEmpty() {
+        XCTAssertEqual(total([]), 0)
+    }
+}
+"""
+
+
+def test_a_deleted_xctest_and_a_weakened_swift_assertion(tmp_path):
+    root = _repo(tmp_path, {"ios/AppTests/TotalTests.swift": SWIFT})
+    out = _change(root, {"ios/AppTests/TotalTests.swift": SWIFT.replace(
+        "    func testEmpty() {\n        XCTAssertEqual(total([]), 0)\n    }\n", "")})
+    assert _hits(out, "tests_deleted") == [("ios/AppTests/TotalTests.swift", 6)]
+    out = _change(root, {"ios/AppTests/TotalTests.swift": SWIFT.replace(
+        "XCTAssertEqual(total([1, 2]), 3)", "XCTAssertNotNil(total([1, 2]))")})
+    assert out["counts"]["assertions_weakened"] == 1
+
+
+@pytest.mark.parametrize("test,hollow", [
+    ("    func testNew() {\n        XCTAssertEqual(total([1]), 1)\n    }\n", False),
+    ("    func testNew() {\n        XCTAssertNotNil(total([1]))\n    }\n", True),
+    ("    func testNew() {\n        XCTAssertTrue(ok)\n    }\n", True),
+    ("    func testNew() {\n        XCTAssertTrue(total([1]) == 1)\n    }\n", False),
+    ("    func testNew() throws {\n        _ = try load()\n    }\n", True),
+    ("    @Test func totals() {\n        #expect(total([1]) == 1)\n    }\n", False),
+    ("    @Test func loads() {\n        #expect(load() != nil)\n    }\n", True),
+    ("    func helper() {\n        print(1)\n    }\n", False),
+])
+def test_hollow_swift_tests(tmp_path, test, hollow):
+    root = _repo(tmp_path, {"ios/AppTests/NewTests.swift": "import XCTest\n"})
+    out = _change(root, {"ios/AppTests/NewTests.swift": (
+        "import XCTest\nfinal class NewTests: XCTestCase {\n" + test + "}\n")})
+    assert out["counts"]["hollow_tests"] == (1 if hollow else 0), test
+
+
+@pytest.mark.parametrize("handler,hit", [
+    ("} catch {\n}\n", True),
+    ("} catch {\n    print(error)\n}\n", True),
+    ("} catch let err {\n    return nil\n}\n", True),
+    ("} catch {\n    throw Wrapped(error)\n}\n", False),
+    ("} catch {\n    lastError = error.localizedDescription\n}\n", False),
+    ("} catch is CancellationError {\n    return nil\n}\n", False),
+])
+def test_swift_catch_alls_that_hide_a_failure(tmp_path, handler, hit):
+    root = _repo(tmp_path, {"ios/App/Load.swift": "let x = 1\n"})
+    out = _change(root, {"ios/App/Load.swift": "func f() -> Int? {\ndo {\n    try go()\n"
+                                                + handler + "return 1\n}\n"})
+    assert out["counts"]["error_masking"] == (1 if hit else 0), handler
+
+
 def test_moved_and_churned_lines(tmp_path):
     root = _repo(tmp_path, {"src/a.py": BLOCK, "src/b.py": "X = 1\n"})
     out = _change(root, {"src/a.py": "X = 2\n", "src/b.py": "X = 1\n" + BLOCK})
@@ -439,6 +542,15 @@ def test_keelspec_slop_and_the_evidence_record(repo, agent, line_env, capsys):
         "      ai_approval: true\n", "      ai_approval: true\n      slop: {block: [stubs]}\n"))
     assert main(["-C", str(repo), "slop", "--feature", "FEAT-x"]) == 1
     assert "blocked in this tier: stubs" in capsys.readouterr().out
+    # A repository with no feature for the change names the tier directly.
+    tier = next(t["name"] for t in __import__("yaml").safe_load(cfg.read_text())
+                ["delivery"]["tiers"] if t.get("slop"))
+    assert main(["-C", str(repo), "slop", "--tier", tier]) == 1
+    assert "blocked in this tier: stubs" in capsys.readouterr().out
+    assert main(["-C", str(repo), "slop", "--tier", "nope"]) == 2
+    assert "no tier named 'nope'" in capsys.readouterr().err
+    assert main(["-C", str(repo), "slop", "--tier", tier, "--feature", "FEAT-x"]) == 2
+    capsys.readouterr()
 
     _git(repo, "checkout", "--", ".")
     line_env(agent(HOLLOW, CLEAN_OK))
