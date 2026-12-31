@@ -49,7 +49,10 @@ def _build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--verify", metavar="RECORD", default=None,
                     help="recompute the digests in an existing record instead of making one")
 
-    sub.add_parser("lsp", help="run the language server on stdio (needs keelspec[lsp])")
+    lsp_p = sub.add_parser("lsp", help="run the language server on stdio (needs keelspec[lsp])")
+    # Many clients (vscode-languageclient, Neovim configs) pass --stdio. It is the only
+    # transport, so accept the flag rather than fail at start-up.
+    lsp_p.add_argument("--stdio", action="store_true", help="accepted for clients that pass it; stdio is the only transport")
     sub.add_parser("mcp", help="serve the product graph over MCP on stdio (needs keelspec[mcp])")
     ui = sub.add_parser("ui", help="a local web page: approvals inbox, workflow diagrams, "
                                    "runs, inventory and evidence")

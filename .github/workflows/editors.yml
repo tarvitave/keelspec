@@ -1,0 +1,111 @@
+# Build the editor plugins on every change to editors/, and publish them by hand.
+#
+# Publishing is manual on purpose: run it from the Actions tab (or
+# `gh workflow run editors.yml -f publish=vscode`) once a version is ready. Each target
+# reads its token from a repository secret, so no token passes through a file, a log or
+# a chat:
+#   VSCE_PAT                     Visual Studio Marketplace (Azure DevOps token, scope
+#                                Marketplace > Manage, for publisher `tarvitave`)
+#   OVSX_PAT                     Open VSX (open-vsx.org access token, namespace `tarvitave`)
+#   JETBRAINS_MARKETPLACE_TOKEN  JetBrains Marketplace (plugins.jetbrains.com > My tokens)
+# The publish jobs run in the `editors` environment, so you can require an approval
+# there before anything is uploaded.
+name: editors
+
+on:
+  pull_request:
+    paths: ["editors/**", ".github/workflows/editors.yml"]
+  push:
+    branches: [main]
+    paths: ["editors/**", ".github/workflows/editors.yml"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Where to publish: none, vscode (Marketplace + Open VSX), jetbrains, all"
+        required: true
+        default: none
+        type: choice
+        options: [none, vscode, jetbrains, all]
+
+permissions:
+  contents: read
+
+jobs:
+  vscode:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx vsce package --out keelspec.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keelspec-vscode
+          path: editors/vscode/keelspec.vsix
+
+  jetbrains:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/jetbrains
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew buildPlugin verifyPluginStructure --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keelspec-jetbrains
+          path: editors/jetbrains/build/distributions/*.zip
+
+  publish-vscode:
+    if: github.event_name == 'workflow_dispatch' && (inputs.publish == 'vscode' || inputs.publish == 'all')
+    needs: vscode
+    runs-on: ubuntu-latest
+    environment: editors
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: keelspec-vscode
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Visual Studio Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx --yes @vscode/vsce@4.1.1 publish --packagePath keelspec.vsix
+      - name: Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes ovsx@1.5.0 publish keelspec.vsix
+
+  publish-jetbrains:
+    if: github.event_name == 'workflow_dispatch' && (inputs.publish == 'jetbrains' || inputs.publish == 'all')
+    needs: jetbrains
+    runs-on: ubuntu-latest
+    environment: editors
+    defaults:
+      run:
+        working-directory: editors/jetbrains
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: JetBrains Marketplace
+        env:
+          JETBRAINS_MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+        run: ./gradlew publishPlugin --console=plain

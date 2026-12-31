@@ -257,3 +257,15 @@
 }
 .lessons li { margin-top: 1.1rem; }
 .lessons .mins { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+
+/* Tables on a standing page (/vscode, /jetbrains): commands and settings. */
+.prose table {
+  width: 100%; margin-top: 1.1rem;
+  border-collapse: collapse; font-size: 0.95rem; line-height: 1.5;
+}
+.prose th, .prose td {
+  text-align: left; vertical-align: top;
+  padding: 0.55rem 0.7rem; border-bottom: 1px solid #e6e1d3;
+}
+.prose th { font-weight: 600; border-bottom: 2px solid var(--ink); }
+.prose td code { white-space: nowrap; }

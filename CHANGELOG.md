@@ -24,8 +24,21 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added
+
+- **Editor plugins.** A VS Code extension (`editors/vscode/`, 1.0.0, for VS Code and,
+  through Open VSX, Cursor, Windsurf and VSCodium) and a JetBrains plugin
+  (`editors/jetbrains/`, 1.0.0, for IntelliJ IDEA, PyCharm and the other JetBrains IDEs
+  from 2025.3). Both are clients of `keelspec lsp`, and both run `validate`, `build`,
+  `slop`, `runs` and `ui --open` from the editor. Pages at keelspec.com/vscode.html and
+  keelspec.com/jetbrains.html.
+
 ### Fixed
 
+- **`keelspec lsp` accepts `--stdio`.** Clients such as vscode-languageclient pass it,
+  and the server exited before the handshake. The unpublished 0.1.0 VS Code client
+  never started for this reason; 1.0.0 no longer passes the flag, so it works with
+  older `keelspec` too.
 - **The release check no longer fails on release day.** "Released codes still mean
   what they meant" compared the checkout with the newest version on PyPI. On a
   release PR or tag push that is the version being released: PyPI's JSON listed it
@@ -1047,7 +1060,8 @@ verified by a byte-identical parity test.
 - LGPL-3.0-or-later: copyleft on the engine, and importing it as a library does not
   place your project under the LGPL.
 
-[Unreleased]: https://github.com/tarvitave/keelspec/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/tarvitave/keelspec/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/tarvitave/keelspec/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/tarvitave/keelspec/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/tarvitave/keelspec/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/tarvitave/keelspec/compare/v1.6.0...v1.7.0
