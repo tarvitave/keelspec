@@ -134,6 +134,33 @@
       "title": "Factory metrics: critic rejection rate, spec-drift rate, review load, cost per merged PR"
     },
     {
+      "_file": "product/features/FEAT-gateway-tool-discovery.md",
+      "acceptance": [
+        "`keelspec gateway AGENT-x --discovery` offers four tools in place of the agent's operations: `find_tools` (a query, returning names and one-line descriptions), `list_tools` (one TOOL-'s operations), `get_tool_schema` (one operation's input schema and description) and `call_tool` (a name and arguments).",
+        "Discovery can only find the operations AGENT-x declares. It never widens what the agent can call: an operation AGENT-x does not declare cannot be found or called, whatever name is passed.",
+        "`call_tool` is decided exactly as a direct call: the same policy engine, approvals, redaction, size limit and record. A call through `call_tool` and the same call made directly get the same decision.",
+        "The run record names the real tool and operation for each `call_tool`, not `call_tool`. Discovery calls (`find_tools`, `list_tools`, `get_tool_schema`) are recorded by count, with no queries stored (I-8).",
+        "`find_tools` searches the names and descriptions in the TOOL- files on disk, with a deterministic keyword ranking. It calls no model and no network, and the same query on the same bundle gives the same order.",
+        "An operation that no linked policy permits (PAC-071) is not returned by `find_tools`, because it would always be denied. It can still be named in `get_tool_schema` and `call_tool`, which deny it as today.",
+        "Without `--discovery` the gateway offers the agent's operations directly, as today.",
+        "The gateway prints a hint at start-up when an agent declares more than 40 operations and `--discovery` is off."
+      ],
+      "body": "**Why.** Uber's Omni MCP puts one endpoint in front of all its servers, with four tools\nto find a server, list its tools, fetch a schema and call one, because putting thousands\nof tool definitions in a model's context costs tokens and hurts tool choice. KeelSpec's\ngateway serves one agent, so its lists are smaller, but an agent that reaches a CRM, a\nticketing system and a payments API can still declare a hundred operations. Sending all\nof them in every request is the cost Uber was avoiding.\n\n**What stays the same.** One process still serves one agent, fixed when it starts.\nDiscovery is a different way of offering the same declared operations, not a way to\nreach other agents' tools. Every guarantee of FEAT-mcp-policy-gateway holds for calls\nmade through `call_tool`, and the tests check the two paths give the same decision.\n\n**What it does not do.** It does not search across agents, servers the agent does not\ndeclare, or a company-wide registry. That is Uber's registry, and it belongs in a\nplatform, not in KeelSpec.\n\n**Open questions.**\n\n1. Is 40 operations the right point for the start-up hint?\n2. Should `keelspec run` offer the same four tools to its own agents, or is discovery a\n   gateway feature only?\n3. Uber found a CLI that writes results to files (their Code Mode) works better than MCP\n   for coding agents. Is a `keelspec tools call` command worth adding for that case, with\n   the same decisions and record as the gateway?",
+      "customer_impact": "medium",
+      "data": "financial",
+      "id": "FEAT-gateway-tool-discovery",
+      "nfrs": [
+        "NFR-gateway-not-bypassable-by-claim"
+      ],
+      "outcome": "OUT-governed-agents-reach-production",
+      "owner": null,
+      "reversible": true,
+      "rollback": null,
+      "runbook": null,
+      "status": "idea",
+      "title": "Tool discovery in the gateway: four tools in place of a long tool list"
+    },
+    {
       "_file": "product/features/FEAT-github-check-evidence.md",
       "acceptance": [
         "`delivery.evidence` accepts a third kind, `github_check`, with a check run `name` and the numeric `app_id` of the GitHub App that must have written it. Both are required; a `github_check` source without either is reported by PAC-091 (a malformed evidence source). The app is named by id, not by slug, because a slug changes when the app is renamed and an id never does.",
@@ -289,6 +316,33 @@
       "title": "Record the cross-provider critic's token usage and cost"
     },
     {
+      "_file": "product/features/FEAT-response-projection.md",
+      "acceptance": [
+        "An operation whose result is JSON accepts an optional `_fields` argument: a list of dotted paths (`customer.id`, `items[].amount_minor`). The result keeps those paths and drops everything else.",
+        "`keelspec gateway` adds `_fields` to the input schema it offers for each operation, and `keelspec run` offers it to the agent in the same way, from the same code.",
+        "`_fields` is removed before the call is decided and before it is sent. The tool server never sees it, the policy engine decides on the real arguments, and an approval matches the same call with or without it.",
+        "Projection runs before redaction and the size limit. Redaction still applies to every field that remains, so asking for a field never returns it unredacted.",
+        "A path that matches nothing is ignored, and the result says which requested paths were not found. Without `_fields`, the result is the same as today.",
+        "A result that is not JSON is returned unchanged, with a note that `_fields` was ignored.",
+        "A TOOL- operation with `projection: false` does not offer `_fields`, for results that must be read whole (a document, a signed payload).",
+        "The run record stores the number of fields requested and the result's size before and after projection. It stores no field paths or values (I-8)."
+      ],
+      "body": "**Why.** Uber's gateway lets the model list the paths it wants, GraphQL-style, and trims\nthe response to them. Its reason was context size. KeelSpec has a second one: a field\nthe agent never asked for is a field it cannot leak. Projection narrows what reaches the\nmodel before redaction decides what is hidden.\n\n**Why after the tool, not instead of it.** The tool server returns its normal response\nand the gateway trims it. No tool changes, and a projection bug can only return less\ndata, never more: redaction and the size limit still run on what remains.\n\n**What it does not do.** It is not a query language: no filters, no renaming, no joins.\nIt does not let a caller ask a tool for fields the tool would not return.\n\n**Open question.** Should a TOOL- operation be able to declare a default projection, so\nan agent that never asks still gets a small result?",
+      "customer_impact": "medium",
+      "data": "financial",
+      "id": "FEAT-response-projection",
+      "nfrs": [
+        "NFR-gateway-not-bypassable-by-claim"
+      ],
+      "outcome": "OUT-governed-agents-reach-production",
+      "owner": null,
+      "reversible": true,
+      "rollback": null,
+      "runbook": null,
+      "status": "idea",
+      "title": "Response projection: callers ask for the fields they need, and get nothing else"
+    },
+    {
       "_file": "product/features/FEAT-slop-signals.md",
       "acceptance": [
         "The gate computes slop signals from the change's diff, deterministically and without a model: duplicated blocks added (a run of at least `min_lines` normalised lines, default 6, that already exists elsewhere in the repository or appears twice in the change); catch-all handlers and stubs added (in Python `except:` or `except Exception` whose body only passes, logs or returns a default, `pass`-only bodies, `NotImplementedError`, `TODO`/`FIXME`; in JavaScript and TypeScript empty `catch` blocks and the same markers); test functions deleted; assertions removed from or weakened in an existing test; and new tests whose only assertions check existence (`is not None`, truthiness, `toBeDefined`) or that no error was raised.",
@@ -362,6 +416,32 @@
       "runbook": null,
       "status": "shipped",
       "title": "Intake that turns GitHub Issues or Jira tickets into draft feature files"
+    },
+    {
+      "_file": "product/features/FEAT-tool-import.md",
+      "acceptance": [
+        "`keelspec tool import TOOL-x --mcp -- CMD ARGS` starts the MCP server, reads its tool list and writes `tools/TOOL-x.md` with one operation per tool: its name, description and input schema as the server reports them, and the `server` command that was given.",
+        "`keelspec tool import TOOL-x --openapi FILE` writes one operation per OpenAPI operation, named from its `operationId` (or method and path when there is none), with the input schema built from its parameters and request body and the description from its summary and description. It reads a local file only and makes no network call.",
+        "An OpenAPI import has no server to call, so it writes `server` as a placeholder that fails validation until someone replaces it. A TOOL- file from an OpenAPI import cannot run until a person points it at a real server.",
+        "The importer sets `side_effects: read` only for MCP tools annotated read-only and OpenAPI `GET`, `HEAD` and `OPTIONS` operations. Every other operation is `write`. It never writes `money`: only a person can decide that, and the file's header comment says so.",
+        "The importer writes no policies. With no matching policy every imported operation is denied, so importing a tool exposes nothing until a person writes a policy in a reviewed change (PAC-071 lists each operation nothing permits).",
+        "The importer never writes over an existing TOOL- file. With `--check` it compares the source with the file and prints the operations added, removed or changed (name, side effects, schema or description), exiting 1 if anything differs, so CI can report a tool that changed under its spec.",
+        "Descriptions are copied as the source gives them. The importer calls no model, and the same source always gives the same file, byte for byte.",
+        "A fields map (`fields`) is written empty with a comment listing the schema's string properties whose names suggest personal data (name, email, phone, address, account, card), for a person to classify. The importer classifies nothing itself.",
+        "The written file passes `keelspec validate`, apart from the placeholder server of an OpenAPI import and the PAC-071 warnings."
+      ],
+      "body": "**Why.** Writing TOOL- files by hand is the slowest step in adopting KeelSpec's runtime\nor gateway. Uber's MCP gateway (designing-mcp-gateway, October 2026) reached 800 servers\nby reading the definitions services already had, and starting every discovered tool\ndisabled until its owners reviewed it. KeelSpec can take both ideas and keep its own\nreview: the importer writes a draft, a person fixes it, and a pull request approves it.\n\n**Why disabled by default costs nothing here.** KeelSpec already denies any call no\npolicy permits. An imported tool with no policies is discoverable in the repo and\nunreachable at runtime, which is Uber's \"discovered is not exposed\" rule with no new\nflag.\n\n**What it does not do.** It does not translate MCP into HTTP. An OpenAPI import\ndescribes the operations; something still has to serve them as MCP. It does not guess\nwhich operations move money or which fields are personal data, because a wrong guess\nthere is the expensive mistake. It does not write descriptions with a model: a\ndescription is what the agent reads, so it is part of the spec a person approves.\n\n**Open questions.**\n\n1. Should KeelSpec ship a small MCP server that calls an OpenAPI service over HTTP, so an\n   OpenAPI import can run without writing one? That is the protocol translation Uber's\n   gateway does, and it would bring HTTP credentials into scope.\n2. Protobuf and gRPC: add `--proto` now, or wait for someone who needs it?\n3. Should `--check` run in the gate itself (a PAC warning when a tool server's list\n   differs from its file), or stay a separate command? The gateway already refuses to\n   start on drift (PAC-073); the gate would catch it before deploy.",
+      "customer_impact": "high",
+      "data": "internal",
+      "id": "FEAT-tool-import",
+      "nfrs": null,
+      "outcome": "OUT-governed-agents-reach-production",
+      "owner": null,
+      "reversible": true,
+      "rollback": null,
+      "runbook": null,
+      "status": "idea",
+      "title": "`keelspec tool import`: draft TOOL- files from an MCP server or an OpenAPI file"
     }
   ],
   "nfrs": [
