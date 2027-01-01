@@ -45,6 +45,9 @@ AGENTS: list[dict[str, Any]] = [
         "required": ["id", "title", "transport", "server", "operations", "data_classes"],
         "fields": ["title", "transport", "server", "operations", "data_classes",
                    "side_effects", "timeout_seconds", "max_result_bytes", "owner", "status"],
+        # Written by `keelspec tools import`, read by its --check; optional so
+        # existing bundles do not change.
+        "optional_fields": ["imported"],
         "enums": {
             "transport": ["stdio", "http"],
             "side_effects": ["none", "read", "write", "money"],

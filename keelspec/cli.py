@@ -9,6 +9,7 @@
     keelspec eval AGENT-x --runs 5       # the same scenarios against the real model
     keelspec inventory                   # the agent inventory, derived from the spec
     keelspec tools check                 # MCP servers vs their TOOL- artifacts (PAC-073)
+    keelspec tools import TOOL-x --mcp -- python -m srv   # draft a TOOL- file (or --openapi)
     keelspec lsp                         # language server, on stdio
     keelspec mcp                         # the graph as tools, for an agent
     keelspec -c product.config.yaml -p product_hooks.py validate
@@ -187,10 +188,19 @@ def _build_parser() -> argparse.ArgumentParser:
                      help="router and telemetry settings (default: keelspec.runtime.yaml)")
 
     tl = sub.add_parser("tools", help="check MCP servers against their TOOL- artifacts, "
-                                      "or scaffold a server")
-    tl.add_argument("action", choices=["check", "scaffold"])
+                                      "scaffold a server, or import a draft TOOL- file")
+    tl.add_argument("action", choices=["check", "scaffold", "import"])
     tl.add_argument("tool_ids", nargs="*", metavar="TOOL_ID",
-                    help="check: these tools (default: all); scaffold: exactly one")
+                    help="check: these tools (default: all); scaffold and import: exactly "
+                         "one (import --mcp: then `--` and the server's command)")
+    tl.add_argument("--mcp", action="store_true",
+                    help="import: from an MCP server started by the command after `--`")
+    tl.add_argument("--url", help="import: from an MCP server over streamable HTTP")
+    tl.add_argument("--openapi", metavar="FILE", help="import: from a local OpenAPI 3 file")
+    tl.add_argument("--title", help="import: the artifact's title (default: from the source)")
+    tl.add_argument("--check", action="store_true", dest="import_check",
+                    help="import: compare the source with the existing file and list what "
+                         "changed there since it was imported; exit 1 if anything did")
     tl.add_argument("--out", default="servers",
                     help="scaffold: directory the server package goes under (default: servers)")
     tl.add_argument("--force", action="store_true", help="scaffold: overwrite existing files")
@@ -641,6 +651,8 @@ def _tools(args, config) -> int:
     tools = _tool_records(args, config)
     if tools is None:
         return 2
+    if args.action == "import":
+        return _tools_import(args, config, tools)
     unknown = [t for t in args.tool_ids if t not in tools]
     if unknown:
         print(f"no tool {', '.join(unknown)} (known: {', '.join(sorted(tools)) or 'none'})",
@@ -696,6 +708,65 @@ def _tools(args, config) -> int:
         print(f"keelspec tools: {checked} server(s) checked, {len(report.diagnostics)} "
               f"PAC-073 finding(s), {len(unreachable)} unreachable", file=sys.stderr)
     return 1 if report.diagnostics or unreachable else 0
+
+
+def _tools_import(args, config, tools: dict[str, dict]) -> int:
+    from .runtime import tool_import as ti
+
+    tool_id, command = (args.tool_ids[0] if args.tool_ids else ""), args.tool_ids[1:]
+    sources = [s for s in (args.mcp, args.url, args.openapi) if s]
+    if not tool_id.startswith("TOOL-") or len(sources) != 1 or bool(command) != bool(args.mcp):
+        print("usage: keelspec tools import TOOL-x (--mcp -- CMD [ARGS...] | --url URL | "
+              "--openapi FILE) [--check]", file=sys.stderr)
+        return 2
+    path = pathlib.Path(args.root) / config.product_dir / "tools" / f"{tool_id}.md"
+    if args.import_check and tool_id not in tools:
+        print(f"no tool {tool_id} to check; import it first", file=sys.stderr)
+        return 2
+    if not args.import_check and path.exists():
+        print(f"{path} exists; tools import never overwrites a TOOL- file. Use --check to "
+              "see what changed at the source.", file=sys.stderr)
+        return 1
+    try:
+        if args.openapi:
+            title, ops = ti.from_openapi(pathlib.Path(args.root) / args.openapi)
+            transport, server, placeholder = "stdio", {"todo": ti.PLACEHOLDER}, True
+            source = f"the OpenAPI file {pathlib.Path(args.openapi).as_posix()}"
+        else:
+            try:
+                import mcp  # noqa: F401
+            except ImportError:
+                print("tools import --mcp and --url connect to an MCP server and need the "
+                      "runtime extra:\n\n    pip install 'keelspec[runtime]'\n", file=sys.stderr)
+                return 2
+            if args.url:
+                transport, server = "http", {"url": args.url}
+                source = f"the MCP server at {args.url}"
+            else:
+                transport, server = "stdio", {"command": command[0], "args": command[1:]}
+                source = "the MCP server `" + " ".join(command) + "`"
+            title, placeholder = "", False
+            ops = ti.from_mcp(tool_id, transport, server, args.root)
+    except ti.ImportError_ as exc:
+        print(f"cannot import {tool_id}: {exc}", file=sys.stderr)
+        return 1
+    if args.import_check:
+        changes = ti.check(tools[tool_id], ops)
+        for line in changes:
+            print(line)
+        print(f"keelspec tools import --check: {len(changes)} change(s) at the source",
+              file=sys.stderr)
+        return 1 if changes else 0
+    if not server.get("args") and "command" in server:
+        server.pop("args")
+    text = ti.render(tool_id, title=args.title or title, transport=transport, server=server,
+                     source=source, ops=ops, placeholder=placeholder)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    writes = sum(o["side_effects"] == "write" for o in ops)
+    print(f"wrote {path.as_posix()}: {len(ops)} operation(s), {len(ops) - writes} read, "
+          f"{writes} write. Review the comments at its top, then run keelspec build.")
+    return 0
 
 
 def _eval(args, config, registry) -> int:
@@ -1279,8 +1350,22 @@ def _line(args, config, registry) -> int:
     return 0 if statuses <= {"proposed"} else 1
 
 
+def _split_server_command(argv: list[str]) -> tuple[list[str], list[str]]:
+    """``tools import TOOL-x --mcp -- CMD ARGS``: everything after the first ``--`` is
+    the server's command, kept out of argparse, which cannot take it after a ``*``
+    positional. Only for ``tools import``; every other command parses ``--`` itself."""
+    if "--" in argv and "tools" in argv and "import" in argv \
+            and argv.index("tools") < argv.index("import") < argv.index("--"):
+        cut = argv.index("--")
+        return argv[:cut], argv[cut + 1:]
+    return argv, []
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv, server_command = _split_server_command(list(sys.argv[1:] if argv is None else argv))
     args = _build_parser().parse_args(argv)
+    if server_command:
+        args.tool_ids = [*args.tool_ids, *server_command]
     config_path = f"{args.root}/{args.config}" if args.root != "." else args.config
     config = load_config(config_path)
     args.plugin = resolve_plugin(args.plugin, config, config_path)

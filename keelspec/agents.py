@@ -25,6 +25,8 @@ Codes raised here:
 - PAC-093  an operation's ``approval_summary`` or ``input_fields`` is malformed
 - PAC-094  a ``require_approval`` policy covers a money operation that lists no
            ``approval_summary`` (warning; its approvers see no arguments)
+- PAC-097  a tool whose server is a placeholder or names nothing to run: an error
+           once an agent uses it, a warning before (a draft from ``tools import``)
 """
 from __future__ import annotations
 
@@ -65,6 +67,21 @@ def operations(tool: dict) -> dict[str, dict]:
         elif isinstance(op, str):
             out[op] = {"name": op}
     return out
+
+
+def server_problem(tool: dict) -> str | None:
+    """PAC-097: why a tool's server cannot be started, or None."""
+    server = tool.get("server")
+    if not isinstance(server, dict):
+        return None                  # PAC-001 reports a missing server
+    if server.get("todo"):
+        return f"server is a placeholder: {server['todo']}"
+    transport = tool.get("transport") or "stdio"
+    if transport == "stdio" and not server.get("command"):
+        return "server names no command to start"
+    if transport == "http" and not server.get("url"):
+        return "server names no url"
+    return None
 
 
 def side_effects_of(tool: dict, operation: str) -> str:
@@ -249,6 +266,15 @@ def validate(bundle: dict, config: Config, report: Report,
             for problem in summary_problems(tool, op):
                 report.add("PAC-093", f"{tool['id']}.{op['name']}: {problem}", tool["_file"],
                            field="operations", value=str(op["name"]))
+
+    used = {t for a in agents.values() for t in _as_list(a.get("tools"))}
+    for tool in tools.values():
+        problem = server_problem(tool)
+        if problem:
+            in_use = tool["id"] in used
+            report.add("PAC-097", f"{tool['id']}: {problem}" + (
+                "" if in_use else " (a warning until an agent uses this tool)"),
+                tool["_file"], "error" if in_use else "warning", field="server")
 
     for pol in policies.values():
         for problem in match_problems(pol.get("match")) + when_problems(pol.get("when")):
