@@ -33,12 +33,14 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from types import ModuleType
 
 PYPI_JSON = "https://pypi.org/pypi/keelspec/json"
+INSTALL_RETRY_WAITS = (30, 60, 120)
 
 
 class Outcome:
@@ -84,14 +86,51 @@ def compare(released: dict[str, str], current: dict[str, str], retired: dict[str
     return out
 
 
-def latest_released_version(timeout: float = 20.0) -> str | None:
-    """The newest version on PyPI, or None when there is nothing to compare to."""
+def _version_key(version: str) -> tuple[int, ...] | None:
+    """A sortable key for a plain release number, or None for anything else.
+
+    Pre-releases and dev builds are skipped rather than compared: a consumer's
+    allowlist is keyed on what `pip install keelspec` gives them, and that is
+    never a pre-release.
+    """
+    parts = version.split(".")
+    if not all(part.isdigit() for part in parts):
+        return None
+    return tuple(int(part) for part in parts)
+
+
+def pick_baseline(releases: dict[str, list[dict]], own_version: str) -> str | None:
+    """The release to compare against: the newest one that is not this checkout.
+
+    Comparing a version with itself proves nothing, and it is also what made the
+    check flaky on release day. The release PR and the tag push both carry the
+    new version number, and PyPI's JSON API lists a new upload before the index
+    pip installs from does, so the check asked pip for a version it could not
+    find yet. Skipping our own version compares against the release before it,
+    which is the comparison that means something.
+
+    A version with no files, or only yanked ones, is not something a consumer
+    can install, so it is not a baseline either.
+    """
+    candidates = []
+    for version, files in releases.items():
+        key = _version_key(version)
+        if key is None or version == own_version:
+            continue
+        if not files or all(f.get("yanked") for f in files):
+            continue
+        candidates.append((key, version))
+    return max(candidates)[1] if candidates else None
+
+
+def released_versions(timeout: float = 20.0) -> dict[str, list[dict]]:
+    """Every version on PyPI with its files, or empty when the project is not there."""
     try:
         with urllib.request.urlopen(PYPI_JSON, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))["info"]["version"]
+            return json.loads(response.read().decode("utf-8"))["releases"]
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
-            return None
+            return {}
         raise
 
 
@@ -103,13 +142,20 @@ def _load_released_diagnostics(version: str, into: Path) -> ModuleType:
     Importing it rather than parsing it means this check sees exactly what a
     consumer's `pip install` sees.
     """
-    subprocess.run(
-        [
-            sys.executable, "-m", "pip", "install", "--quiet", "--no-deps",
-            "--target", str(into), f"keelspec=={version}",
-        ],
-        check=True,
-    )
+    command = [
+        sys.executable, "-m", "pip", "install", "--quiet", "--no-deps",
+        "--no-cache-dir", "--target", str(into), f"keelspec=={version}",
+    ]
+    # The baseline is never the version being released, so the index should
+    # already have it. The retries cover the narrow case left: a PR that runs in
+    # the minutes after a release, while the index and its CDN catch up.
+    for wait in INSTALL_RETRY_WAITS:
+        if subprocess.run(command).returncode == 0:
+            break
+        print(f"  pip could not install keelspec=={version} yet; retrying in {wait}s")
+        time.sleep(wait)
+    else:
+        subprocess.run(command, check=True)
     source = into / "keelspec" / "diagnostics.py"
     if not source.exists():
         raise SystemExit(f"keelspec {version} has no keelspec/diagnostics.py — cannot compare")
@@ -134,18 +180,20 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--version",
-        help="Released version to compare against. Defaults to the newest on PyPI.",
+        help="Released version to compare against. Defaults to the newest on PyPI "
+        "that is not this checkout's own version.",
     )
     args = parser.parse_args()
 
-    version = args.version or latest_released_version()
-    if version is None:
-        print("keelspec is not on PyPI yet — nothing to compare against.")
-        return 0
-
     # Imported here rather than at module scope so `--help` works in a checkout
     # where the package is not installed.
+    from keelspec import __version__
     from keelspec.diagnostics import CODES, RETIRED
+
+    version = args.version or pick_baseline(released_versions(), __version__)
+    if version is None:
+        print("keelspec has no earlier release on PyPI — nothing to compare against.")
+        return 0
 
     with tempfile.TemporaryDirectory() as tmp:
         released = _load_released_diagnostics(version, Path(tmp))

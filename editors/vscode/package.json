@@ -1,8 +1,8 @@
 {
   "name": "keelspec",
   "displayName": "KeelSpec",
-  "description": "Product-as-code as a validated graph \u2014 diagnostics, completion and navigation for your product/ tree.",
-  "version": "0.1.0",
+  "description": "Diagnostics, completion and navigation for a KeelSpec product/ tree, from the same gate CI runs.",
+  "version": "1.0.0",
   "publisher": "tarvitave",
   "license": "Apache-2.0",
   "repository": {
@@ -11,17 +11,20 @@
     "directory": "editors/vscode"
   },
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.90.0"
   },
   "categories": [
     "Linters",
-    "Programming Languages"
+    "Programming Languages",
+    "Other"
   ],
   "keywords": [
+    "keelspec",
     "product-as-code",
-    "pdlc",
-    "docs-as-code",
-    "validation"
+    "specs",
+    "ai agents",
+    "validation",
+    "language server"
   ],
   "activationEvents": [
     "workspaceContains:**/product.config.yaml"
@@ -30,8 +33,39 @@
   "contributes": {
     "commands": [
       {
+        "command": "keelspec.validate",
+        "title": "Validate the product graph",
+        "category": "KeelSpec"
+      },
+      {
+        "command": "keelspec.build",
+        "title": "Rebuild the compiled bundle",
+        "category": "KeelSpec"
+      },
+      {
+        "command": "keelspec.slop",
+        "title": "Show slop signals for the working tree",
+        "category": "KeelSpec"
+      },
+      {
+        "command": "keelspec.runs",
+        "title": "Show factory metrics (runs)",
+        "category": "KeelSpec"
+      },
+      {
+        "command": "keelspec.ui",
+        "title": "Open approvals, runs and evidence",
+        "category": "KeelSpec"
+      },
+      {
         "command": "keelspec.restart",
-        "title": "KeelSpec: Restart language server"
+        "title": "Restart language server",
+        "category": "KeelSpec"
+      },
+      {
+        "command": "keelspec.showOutput",
+        "title": "Show output",
+        "category": "KeelSpec"
       }
     ],
     "configuration": {
@@ -58,19 +92,45 @@
           "description": "Project plugin module or .py file (the -p flag). Empty for none."
         }
       }
-    }
+    },
+    "taskDefinitions": [
+      {
+        "type": "keelspec",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "The keelspec subcommand"
+          }
+        }
+      }
+    ]
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "vscode:prepublish": "npm run bundle",
+    "bundle": "esbuild src/extension.ts --bundle --platform=node --target=node18 --format=cjs --external:vscode --minify --outfile=out/extension.js",
+    "typecheck": "tsc -p ./ --noEmit",
+    "package": "vsce package"
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
-    "@types/vscode": "^1.85.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
     "typescript": "^5.3.0"
+  },
+  "icon": "images/icon.png",
+  "homepage": "https://keelspec.com/vscode.html",
+  "bugs": {
+    "url": "https://github.com/tarvitave/keelspec/issues"
+  },
+  "galleryBanner": {
+    "color": "#191919",
+    "theme": "dark"
   }
 }

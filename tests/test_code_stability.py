@@ -73,3 +73,34 @@ def test_the_shipped_table_declares_nothing_retired_twice():
     from keelspec.diagnostics import CODES, RETIRED
 
     assert set(CODES) & set(RETIRED) == set()
+
+
+def _file(yanked: bool = False) -> dict:
+    return {"filename": "keelspec.whl", "yanked": yanked}
+
+
+def test_the_baseline_skips_the_version_being_released():
+    # PyPI's JSON lists a new upload before pip's index can serve it, and
+    # comparing a release with itself proves nothing anyway.
+    releases = {"1.9.0": [_file()], "1.9.1": [_file()]}
+    assert stability.pick_baseline(releases, "1.9.1") == "1.9.0"
+
+
+def test_the_baseline_is_the_newest_release_by_number_not_by_text():
+    releases = {"1.9.0": [_file()], "1.10.0": [_file()], "1.2.0": [_file()]}
+    assert stability.pick_baseline(releases, "1.11.0") == "1.10.0"
+
+
+def test_yanked_empty_and_pre_releases_are_not_baselines():
+    releases = {
+        "1.8.0": [_file()],
+        "1.9.0": [_file(yanked=True)],
+        "1.9.1": [],
+        "2.0.0rc1": [_file()],
+    }
+    assert stability.pick_baseline(releases, "2.0.0") == "1.8.0"
+
+
+def test_no_earlier_release_means_nothing_to_compare():
+    assert stability.pick_baseline({}, "1.0.0") is None
+    assert stability.pick_baseline({"1.0.0": [_file()]}, "1.0.0") is None

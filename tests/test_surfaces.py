@@ -407,3 +407,14 @@ def test_optional_surfaces_explain_their_extra(tmp_path, capsys, command, module
     _tree(tmp_path)
     assert main(["-C", str(tmp_path), command]) == 2
     assert extra in capsys.readouterr().err
+
+
+def test_lsp_accepts_the_stdio_flag_clients_pass():
+    """vscode-languageclient and many Neovim configs start servers with --stdio.
+    Rejecting it made the server exit before the handshake, with no message in the
+    editor beyond "couldn't create connection"."""
+    from keelspec.cli import _build_parser
+
+    args = _build_parser().parse_args(["lsp", "--stdio"])
+    assert args.cmd == "lsp" and args.stdio is True
+    assert _build_parser().parse_args(["lsp"]).stdio is False

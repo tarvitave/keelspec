@@ -112,8 +112,13 @@ in. CI runs plain `validate`.
 
 Diagnostics, completion, hover, go-to-definition, find-references and workspace
 symbols over your `product/` tree, in any LSP client — VS Code, JetBrains, Neovim,
-Zed. A VS Code client lives in [`editors/vscode/`](editors/vscode/); it launches this
-and owns no logic of its own.
+Zed. Two clients ship with it, and neither owns any logic of its own: the
+[VS Code extension](https://keelspec.com/vscode.html) ([`editors/vscode/`](editors/vscode/)),
+which also works in Cursor, Windsurf and VSCodium, and the
+[JetBrains plugin](https://keelspec.com/jetbrains.html)
+([`editors/jetbrains/`](editors/jetbrains/)) for IntelliJ IDEA, PyCharm and the other
+JetBrains IDEs from 2025.3. Both also run `validate`, `build`, `slop`, `runs` and `ui`
+from the editor.
 
 Completion is the load-bearing one: in a reference field it offers the ids of the
 type that field must resolve to, and in an enum field its members — both read from
@@ -727,7 +732,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tarvitave/keelspec@v1.9.0
+      - uses: tarvitave/keelspec@v1.9.1
         with:
           config: product.config.yaml     # optional (default)
           plugin: product_hooks.py         # optional project checks

@@ -17,6 +17,19 @@ decisions that CI already gates.
 - **Go to definition / Find all references** — jump to a rule; see everything that
   would break if you retired it.
 - **Workspace symbols** — `Ctrl+T` over every artifact id in the tree.
+- **Commands** — from the Command Palette, each runs the real `keelspec` CLI as a
+  task, so what you read is exactly what CI would print:
+
+  | Command | Runs |
+  |---|---|
+  | KeelSpec: Validate the product graph | `keelspec validate` |
+  | KeelSpec: Rebuild the compiled bundle | `keelspec build` |
+  | KeelSpec: Show slop signals for the working tree | `keelspec slop` |
+  | KeelSpec: Show factory metrics (runs) | `keelspec runs` |
+  | KeelSpec: Open approvals, runs and evidence | `keelspec ui --open` |
+
+- **Status bar** — shows whether the language server is running; click it for the
+  server's output.
 
 ## Requirements
 
@@ -26,7 +39,8 @@ The extension is a client. The server is the Python package:
 pip install 'keelspec[lsp]'
 ```
 
-It activates in any workspace containing a `product.config.yaml`.
+It activates in any workspace containing a `product.config.yaml`. The server and the
+CLI run on your machine; the extension sends nothing anywhere.
 
 ## Settings
 
@@ -54,13 +68,14 @@ Completion, hover and navigation do read your unsaved buffer, because they answe
 
 ## Building it
 
-Not published to the marketplace yet.
-
 ```bash
 cd editors/vscode
-npm install
-npm run compile
+npm ci
+npm run typecheck
+npm run package      # bundles with esbuild and writes keelspec-<version>.vsix
 ```
 
-Then `F5` in VS Code to launch an Extension Development Host, or package it with
-`npx vsce package` and install the `.vsix`.
+Install the `.vsix` with **Extensions: Install from VSIX…**, or press `F5` in this
+folder for an Extension Development Host.
+
+More at [keelspec.com/vscode.html](https://keelspec.com/vscode.html).

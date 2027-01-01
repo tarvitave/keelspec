@@ -1,0 +1,54 @@
+<idea-plugin>
+  <id>com.keelspec</id>
+  <name>KeelSpec</name>
+  <vendor url="https://keelspec.com">KeelSpec</vendor>
+
+  <description><![CDATA[
+<p>Diagnostics, completion and navigation for a <a href="https://keelspec.com">KeelSpec</a>
+<code>product/</code> tree: the features, rules, constraints, agents and decisions that
+your CI already gates.</p>
+<ul>
+  <li><b>Diagnostics</b>: every <code>PAC-NNN</code> the gate reports, on the line that
+  caused it, as soon as you save.</li>
+  <li><b>Completion</b>: field names for the artifact you are in, and for a field's value
+  the ids it must reference or the members of its enum. An accepted completion cannot be
+  a broken reference.</li>
+  <li><b>Quick documentation, Go to Declaration, Find Usages and Go to Symbol</b> over
+  every artifact id.</li>
+  <li><b>Tools | KeelSpec</b>: run <code>validate</code>, <code>build</code>,
+  <code>slop</code>, <code>runs</code> and <code>ui</code> in the Run tool window.</li>
+</ul>
+<p>The plugin is a client. Everything it shows comes from <code>keelspec lsp</code> and the
+<code>keelspec</code> CLI, the same Python CI runs, so the IDE never disagrees with the
+gate. Install it with <code>pip install 'keelspec[lsp]'</code>. It runs on your machine
+and sends nothing anywhere.</p>
+<p>Diagnostics refresh on save, because they are computed from the files on disk: the same
+bytes CI reads.</p>
+  ]]></description>
+
+  <depends>com.intellij.modules.platform</depends>
+  <depends>com.intellij.modules.lsp</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <platform.lsp.serverSupportProvider implementation="com.keelspec.ide.KeelSpecLspServerSupportProvider"/>
+    <projectConfigurable parentId="tools" instance="com.keelspec.ide.KeelSpecConfigurable"
+                         id="com.keelspec.settings" displayName="KeelSpec"/>
+    <notificationGroup id="KeelSpec" displayType="BALLOON"/>
+  </extensions>
+
+  <actions>
+    <group id="KeelSpec.Menu" text="KeelSpec" popup="true" icon="/icons/keelspec.svg">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+      <action id="KeelSpec.Validate" class="com.keelspec.ide.ValidateAction"
+              text="Validate the Product Graph" description="Run keelspec validate"/>
+      <action id="KeelSpec.Build" class="com.keelspec.ide.BuildAction"
+              text="Rebuild the Compiled Bundle" description="Run keelspec build"/>
+      <action id="KeelSpec.Slop" class="com.keelspec.ide.SlopAction"
+              text="Show Slop Signals for the Working Tree" description="Run keelspec slop"/>
+      <action id="KeelSpec.Runs" class="com.keelspec.ide.RunsAction"
+              text="Show Factory Metrics" description="Run keelspec runs"/>
+      <action id="KeelSpec.Ui" class="com.keelspec.ide.UiAction"
+              text="Open Approvals, Runs and Evidence" description="Run keelspec ui --open"/>
+    </group>
+  </actions>
+</idea-plugin>

@@ -49,7 +49,10 @@ def _build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--verify", metavar="RECORD", default=None,
                     help="recompute the digests in an existing record instead of making one")
 
-    sub.add_parser("lsp", help="run the language server on stdio (needs keelspec[lsp])")
+    lsp_p = sub.add_parser("lsp", help="run the language server on stdio (needs keelspec[lsp])")
+    # Many clients (vscode-languageclient, Neovim configs) pass --stdio. It is the only
+    # transport, so accept the flag rather than fail at start-up.
+    lsp_p.add_argument("--stdio", action="store_true", help="accepted for clients that pass it; stdio is the only transport")
     sub.add_parser("mcp", help="serve the product graph over MCP on stdio (needs keelspec[mcp])")
     ui = sub.add_parser("ui", help="a local web page: approvals inbox, workflow diagrams, "
                                    "runs, inventory and evidence")
@@ -133,6 +136,9 @@ def _build_parser() -> argparse.ArgumentParser:
                          "(default: the working tree against HEAD)")
     sl.add_argument("--feature", default=None, metavar="ID",
                     help="apply this feature's risk tier: its slop.block and slop.ignore")
+    sl.add_argument("--tier", default=None, metavar="NAME",
+                    help="apply this tier's slop.block and slop.ignore by name, for a "
+                         "change with no feature (a CI gate on every pull request)")
     sl.add_argument("--json", action="store_true", dest="as_json")
 
     kz = sub.add_parser(
@@ -1317,6 +1323,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "slop":
         from . import slop
         tier = None
+        if args.feature and args.tier:
+            print("slop: give --feature or --tier, not both", file=sys.stderr)
+            return 2
+        if args.tier:
+            tiers = getattr(config.delivery, "tiers", None) or []
+            tier = next((t for t in tiers if t.name == args.tier), None)
+            if tier is None:
+                names = ", ".join(t.name for t in tiers) or "none"
+                print(f"slop: no tier named {args.tier!r} in delivery.tiers "
+                      f"(declared: {names})", file=sys.stderr)
+                return 2
         if args.feature:
             try:
                 tier = risk.assess_artifact(config, engine.load(config, args.root),

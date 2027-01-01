@@ -80,7 +80,9 @@
       "help": "run several features down the line at once, each in its own worktree, with a ledger; with no ids, show the ledger"
     },
     "lsp": {
-      "flags": [],
+      "flags": [
+        "--stdio"
+      ],
       "help": "run the language server on stdio (needs keelspec[lsp])"
     },
     "mcp": {
@@ -155,7 +157,8 @@
       "flags": [
         "--base",
         "--feature",
-        "--json"
+        "--json",
+        "--tier"
       ],
       "help": "count slop signals in the change: duplication, hidden failures, hollow or deleted tests (warns; exit 1 only for a blocked signal)"
     },

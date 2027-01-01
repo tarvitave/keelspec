@@ -19,6 +19,7 @@ from factory_page import BODY as FACTORY_BODY  # noqa: E402
 from playground_page import BODY as PLAYGROUND_BODY  # noqa: E402
 from playground_page import extra_head as playground_head  # noqa: E402
 import learn_page  # noqa: E402
+from editors_page import JETBRAINS_BODY, VSCODE_BODY  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "public"
 UPDATED = "23 August 2026"
@@ -333,6 +334,20 @@ PAGES["factory.html"] = (
     "Run a backlog down the governed line: each change is checked against escalation "
     "rules, an AI approver signs off only low-risk ones, and CI merges.",
     prose("The factory", FACTORY_BODY, updated=False))
+
+
+PAGES["vscode.html"] = (
+    "KeelSpec for VS Code — KeelSpec",
+    "Diagnostics, completion and navigation for your product/ tree in VS Code, Cursor and "
+    "Windsurf, from the same gate CI runs. Install, commands and settings.",
+    prose("KeelSpec for VS Code", VSCODE_BODY, updated=False))
+
+
+PAGES["jetbrains.html"] = (
+    "KeelSpec for JetBrains IDEs — KeelSpec",
+    "Diagnostics, completion and navigation for your product/ tree in IntelliJ IDEA, "
+    "PyCharm and other JetBrains IDEs, from the same gate CI runs.",
+    prose("KeelSpec for JetBrains IDEs", JETBRAINS_BODY, updated=False))
 
 
 for _name, (_title, _desc, _body) in learn_page.pages().items():
