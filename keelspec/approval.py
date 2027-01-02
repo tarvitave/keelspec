@@ -189,10 +189,10 @@ def eligibility(report: Any, tier: Any, change: dict | None, reviewed: dict | No
     abstained = [v.lens for v in report.verdicts if v.abstained]
     if abstained:
         why.append("critic(s) did not answer: " + ", ".join(abstained))
-    # `waived` and `missing` are the highest tier's mutation default (FEAT-slop-signals):
-    # a waiver has the team's reason, and missing does not block in this release.
+    # `waived` is the highest tier's mutation default with the team's reason
+    # (FEAT-slop-signals). `missing` blocks from 1.10.0 (PAC-096).
     failed = [e["id"] for e in getattr(report, "evidence", None) or []
-              if e.get("result") not in ("pass", "pending", "waived", "missing")]
+              if e.get("result") not in ("pass", "pending", "waived")]
     if failed:
         why.append("required evidence did not pass: " + ", ".join(failed))
     refuted = [f"{v.lens} ({v.severity})" for v in report.verdicts if v.refuted]

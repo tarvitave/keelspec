@@ -402,6 +402,7 @@ delivery:
     - name: high                  # risk: high scores 5
       min_score: 5
       approvers: [shelter-manager]
+      mutation_waived: "a teaching example: no mutation tool is set up for it"
     - name: light
       min_score: 0
       ai_approval: true           # a clean, low-risk change may be approved by AI
@@ -494,7 +495,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tarvitave/keelspec@v1.9.1
+      - uses: tarvitave/keelspec@v1.10.0
 ''')}
 <p><code>keelspec evidence</code> writes a content-addressed record of what the gate checked,
 file by file. Save it with <code>keelspec evidence -o evidence.json</code>, and

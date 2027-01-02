@@ -360,12 +360,22 @@ def test_the_highest_tier_needs_mutation_evidence_or_a_reason():
     assert not slop.config_problems(d) and slop.mutation_default(d, req) is None
 
 
-def test_validate_warns_first(repo, capsys):
+def _without_waiver(repo):
+    """The shared repo waives mutation evidence at the highest tier; these tests need
+    the tier without it."""
+    cfg = repo / "product.config.yaml"
+    cfg.write_text(cfg.read_text().replace(
+        "      mutation_waived: no mutation tool in this fixture\n", ""))
+    _git(repo, "commit", "-qam", "no mutation waiver")
+
+
+def test_validate_fails_on_pac096(repo, capsys):
     from keelspec.cli import main
+    _without_waiver(repo)
     capsys.readouterr()
-    assert main(["-C", str(repo), "validate"]) == 0            # a warning does not gate
+    assert main(["-C", str(repo), "validate"]) == 1            # an error from 1.10.0
     out = capsys.readouterr()
-    assert "PAC-096" in out.out + out.err
+    assert "ERROR PAC-096" in out.out + out.err
 
 
 # ── mutation evidence ────────────────────────────────────────────────────────
@@ -519,15 +529,33 @@ def test_a_blocked_signal_is_repaired_or_refutes(repo, agent, line_env, capsys):
     assert lens["refuted"] and "hollow_tests" in lens["reason"]
 
 
-def test_the_highest_tier_records_missing_mutation_evidence(repo, agent, line_env, capsys):
+def test_the_highest_tier_refuses_without_mutation_evidence(repo, agent, line_env, capsys):
     from keelspec.cli import main
+    _without_waiver(repo)
+    line_env(agent(HOLLOW, CLEAN_OK))
+    capsys.readouterr()
+    assert main(["-C", str(repo), "orchestrate", "FEAT-risky", "--builder", "claude-code",
+                 "--approve", "x=y"]) == 2
+    out = capsys.readouterr()
+    assert "PAC-096" in out.err and not out.out.strip()
+
+
+def test_the_highest_tier_records_a_mutation_waiver(repo, agent, line_env, capsys):
+    from keelspec.cli import main
+    cfg = repo / "product.config.yaml"
+    text = cfg.read_text()
+    old = "mutation_waived: no mutation tool in this fixture"
+    assert old in text
+    cfg.write_text(text.replace(old, "mutation_waived: no suite yet"))
+    _git(repo, "commit", "-qam", "waive mutation evidence")
     line_env(agent(HOLLOW, CLEAN_OK))
     capsys.readouterr()
     main(["-C", str(repo), "orchestrate", "FEAT-risky", "--builder", "claude-code",
           "--approve", "x=y"])
     report = json.loads(capsys.readouterr().out)
     entry = next(e for e in report["evidence"] if e["id"] == "mutation")
-    assert entry["result"] == "missing" and "PAC-096" in entry["reason"]
+    assert entry == {"id": "mutation", "kind": "mutation", "result": "waived",
+                     "reason": "no suite yet"}
 
 
 def test_keelspec_slop_and_the_evidence_record(repo, agent, line_env, capsys):

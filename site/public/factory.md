@@ -145,6 +145,7 @@ delivery:
       min_score: 5
       approvers: [product-owner, payments-ops-lead]
       independent_critic: true
+      mutation_waived: "no mutation tool yet"   # or require mutation evidence
     - name: light
       min_score: 0
       ai_approval: true            # the AI approver may sign off, if the review allows

@@ -252,7 +252,8 @@ def test_the_cli_runs_an_external_builder_end_to_end(repo, agent, monkeypatch, c
 TIERED = ("product_dir: product\noutput: build/product.generated.json\n"
           "types:\n  - name: features\n    dir: features\n    id_prefix: \"FEAT-\"\n"
           "delivery:\n  tiers:\n    - name: high\n      min_score: 0\n"
-          "      independent_critic: true\n")
+          "      independent_critic: true\n"
+          "      mutation_waived: no mutation tool in this fixture\n")
 
 
 def _tiered(repo):

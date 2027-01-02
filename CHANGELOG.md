@@ -24,6 +24,20 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+## [1.10.0] - 2027-01-01
+
+### Changed
+
+- **PAC-096 is an error, as 1.9.0 announced.** A highest risk tier that neither lists a
+  `kind: mutation` source in `require_evidence` nor gives a `mutation_waived` reason
+  now fails `keelspec validate`, and `orchestrate` and `line` refuse to run a feature at
+  that tier until it is fixed. AI approval no longer accepts mutation evidence recorded
+  as `missing`. **To upgrade:** run `keelspec validate`; if it reports PAC-096, add a
+  mutation source to the highest tier, or `mutation_waived: "<why>"`. Projects made
+  from the template since 1.9.0 already have a waiver. The example configs in the
+  README, `docs/factory.md`, the factory page and lesson 6, and the playground's
+  factory demo, now carry one too, so copying them passes `validate`.
+
 ### Added
 
 - **`keelspec tools import TOOL-x`: a draft `TOOL-` file from what already exists.**
@@ -1075,7 +1089,8 @@ verified by a byte-identical parity test.
 - LGPL-3.0-or-later: copyleft on the engine, and importing it as a library does not
   place your project under the LGPL.
 
-[Unreleased]: https://github.com/tarvitave/keelspec/compare/v1.9.1...HEAD
+[Unreleased]: https://github.com/tarvitave/keelspec/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/tarvitave/keelspec/compare/v1.9.1...v1.10.0
 [1.9.1]: https://github.com/tarvitave/keelspec/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/tarvitave/keelspec/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/tarvitave/keelspec/compare/v1.7.0...v1.8.0

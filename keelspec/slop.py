@@ -618,7 +618,7 @@ def judge(analysis: dict, slop_config: Any = None, tier: Any = None) -> dict:
 def config_problems(delivery: Any) -> list[tuple[str, str, str]]:
     """``(code, message, field)`` for ``delivery.slop`` and every tier's ``slop`` and
     ``mutation_waived`` (PAC-095), and the highest tier's missing mutation evidence
-    (PAC-096, a warning in this release)."""
+    (PAC-096)."""
     if delivery is None:
         return []
     out: list[tuple[str, str, str]] = []
@@ -662,8 +662,7 @@ def config_problems(delivery: Any) -> list[tuple[str, str, str]]:
             not (top.mutation_waived or "").strip():
         out.append(("PAC-096", f"the highest risk tier '{top.name}' requires no mutation "
                     "evidence. Declare a source with kind: mutation in delivery.evidence and "
-                    "list it in require_evidence, or set mutation_waived to the reason. This "
-                    "is a warning in this release and an error in the next",
+                    "list it in require_evidence, or set mutation_waived to the reason",
                     f"delivery.tiers[{top.name}].require_evidence"))
     return out
 
@@ -681,8 +680,9 @@ def mutation_sources(delivery: Any, tier: Any) -> list[Any]:
 
 def mutation_default(delivery: Any, tier: Any) -> dict | None:
     """The run-record entry for the highest tier's default mutation evidence when the
-    tier does not require it: ``waived`` with the team's reason, or ``missing``, which
-    does not block in this release."""
+    tier does not require it: ``waived`` with the team's reason, or ``missing``. The
+    line refuses to run a feature at that tier while it is missing (PAC-096), so
+    ``missing`` is recorded only when something runs it anyway."""
     top = highest_tier(delivery)
     if tier is None or top is None or tier.name != top.name or mutation_sources(delivery, tier):
         return None
@@ -691,7 +691,7 @@ def mutation_default(delivery: Any, tier: Any) -> dict | None:
         return {"id": "mutation", "kind": "mutation", "result": "waived", "reason": reason}
     return {"id": "mutation", "kind": "mutation", "result": "missing",
             "reason": "the highest risk tier requires mutation evidence by default and none "
-                      "is declared (PAC-096); not blocking in this release"}
+                      "is declared (PAC-096)"}
 
 
 # ── the line ─────────────────────────────────────────────────────────────────

@@ -108,6 +108,7 @@ def config_text(p: dict) -> str:
              "  - name: features", "    dir: features", '    id_prefix: "FEAT-"',
              "    fields: [title, status, risk]", "delivery:", "  risk_factors:",
              "    risk: {high: 5}", "  tiers:", "    - name: high", "      min_score: 5",
+             '      mutation_waived: "a demo repository with no mutation tool"',
              "    - name: light", "      min_score: 0",
              f"      ai_approval: {'true' if p['ai_approval'] else 'false'}"]
     if p["escalate"]:
