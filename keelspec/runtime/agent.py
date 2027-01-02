@@ -28,9 +28,9 @@ import time
 import uuid
 from typing import Any
 
-from ..agents import side_effects_of
+from ..agents import operations, side_effects_of
 from ..metrics import _call_cost
-from . import approvals
+from . import approvals, projection
 from . import telemetry as T
 from .budgets import Budgets, Usage, exceeded
 from .fixtures import ToolError, ToolExecutor
@@ -90,7 +90,7 @@ def offered_tools(ap: AgentPolicies) -> list[dict]:
                      if isinstance(o, dict) and o.get("name") == op), {})
         out.append(to_openai_tool(tool_id, op, spec.get("description") or
                                   f"{ap.tools[tool_id].get('title', tool_id)}: {op}",
-                                  spec.get("input_schema")))
+                                  projection.offered_schema(spec)))
     return out
 
 
@@ -289,8 +289,12 @@ class _Run:
                 raise ValueError
         except ValueError:
             args = {"__unparseable__": True}
+        # _fields is KeelSpec's, not the tool's: out before the call is decided.
+        spec = operations(self.ap.tools.get(tool_id) or {}).get(operation) or {}
+        args, wanted = projection.split(spec, args)
         return {"id": call.get("id", ""), "tool_id": tool_id, "operation": operation,
-                "args": args}
+                "args": args, "fields": wanted.paths, "fields_note": wanted.note,
+                "fields_error": wanted.error}
 
     def _process(self, queue: list[dict]) -> bool:
         """Decide and run each call in order. True if the run must pause for approval."""
@@ -298,6 +302,12 @@ class _Run:
             n = len(self.steps) + 1
             with self.tel.span(f"keelspec.step {n}", {T.KS_STEP: n}):
                 t = self.clock()
+                if call.get("fields_error"):
+                    self._step(kind="policy", ts_start=t, ts_end=self.clock(),
+                               tool_id=call["tool_id"], operation=call["operation"],
+                               policy_reason=call["fields_error"], outcome="refused")
+                    self._reply(call, {"error": "not run", "reason": call["fields_error"]})
+                    continue
                 with self.tel.span(T.SPAN_POLICY, {T.KS_TOOL_ID: call["tool_id"],
                                                    T.KS_TOOL_OPERATION: call["operation"]}) as ps:
                     decision = evaluate(self.ap, call["tool_id"], call["operation"], call["args"])
@@ -345,10 +355,16 @@ class _Run:
                 T.KS_TOOL_SIDE_EFFECTS: side_effects_of(tool, call["operation"])}) as span:
             t = self.clock()
             outcome = "ok"
+            stats: dict = {}
             try:
                 result = self.executor.call(tool, call["operation"], call["args"])
+                # Projection first, then redaction and the size limit on what remains.
+                result, note, stats = projection.narrow(result, projection.Request(
+                    call.get("fields"), call.get("fields_note") or ""))
                 result = redact(result, tool, call["operation"], redact_classes)
                 payload: dict = {"tool": name, "data": result}
+                if note:
+                    payload["projection"] = note
                 text = json.dumps(payload, default=str)
                 if len(text.encode()) > limit:
                     outcome = "truncated"
@@ -365,7 +381,7 @@ class _Run:
             if outcome in ("error", "timeout"):
                 self.tel.error(span, outcome)
             self._step(kind="tool", ts_start=t, ts_end=self.clock(), tool_id=call["tool_id"],
-                       operation=call["operation"], outcome=outcome,
+                       operation=call["operation"], outcome=outcome, **stats,
                        content_ref=self._capture({"args": call["args"], "result": text}))
         self.messages.append({"role": "tool", "tool_call_id": call["id"], "content": text})
 

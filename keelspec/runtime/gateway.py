@@ -24,6 +24,11 @@ arguments being stored.
 **An approved call that times out is not retried.** Its approval counts as used and
 the request records the outcome as unknown: a write or a payment may have happened.
 
+**Fewer fields.** Each operation is offered an optional ``_fields`` argument
+(``projection``). It is taken out before the call is decided, so policies, approvals
+and the tool server see the real arguments, and the result is trimmed to those
+fields before redaction and the size limit.
+
 **Records.** Results pass through the same redaction and size limit as
 ``keelspec run``. Each session writes a run record of calls, decisions and outcomes,
 with no arguments or results (I-8), at ``.keelspec/runs/<session>/run.json``, and
@@ -49,7 +54,8 @@ import uuid
 from collections.abc import Callable
 from typing import Any
 
-from . import approvals, records
+from ..agents import operations
+from . import approvals, projection, records
 from .agent import DEFAULT_MAX_RESULT_BYTES
 from .approvals import KEY_ENV, key_file_exposed, load_key  # noqa: F401 (re-exported)
 from .fixtures import ToolError
@@ -129,10 +135,8 @@ class Gateway:
         for tool_id, op in offered_operations(self.ap):
             spec = next((o for o in self.ap.tools[tool_id].get("operations") or []
                          if isinstance(o, dict) and o.get("name") == op), {})
-            schema = dict(spec.get("input_schema") or {})
-            schema.setdefault("type", "object")
-            schema.setdefault("properties", {})
-            out.append({"name": tool_name(tool_id, op), "input_schema": schema,
+            out.append({"name": tool_name(tool_id, op),
+                        "input_schema": projection.offered_schema(spec),
                         "description": spec.get("description") or
                         f"{self.ap.tools[tool_id].get('title', tool_id)}: {op}"})
         return out
@@ -181,6 +185,11 @@ class Gateway:
                 tool_id, operation = parse_tool_name(name)
             except ValueError:
                 tool_id, operation = name, ""
+            # _fields is KeelSpec's, not the tool's: out before anything is decided.
+            spec = operations(self.ap.tools.get(tool_id) or {}).get(operation) or {}
+            args, wanted = projection.split(spec, args)
+            if wanted.error:
+                return self._refuse(tool_id, operation, wanted.error)
             try:
                 decision = evaluate(self.ap, tool_id, operation, args)
             except Exception as exc:                 # cannot decide: refuse
@@ -207,7 +216,8 @@ class Gateway:
                 if found["status"] != "approved":
                     return found["reply"]
                 approval = found
-            return self._run(tool_id, operation, args, decision.redact_classes, approval)
+            return self._run(tool_id, operation, args, decision.redact_classes, approval,
+                             wanted)
 
     def _refuse(self, tool_id: str, operation: str, why: str) -> dict:
         with contextlib.suppress(OSError):
@@ -299,16 +309,21 @@ class Gateway:
                   file=sys.stderr)
 
     def _run(self, tool_id: str, operation: str, args: dict, redact_classes,
-             approval: dict | None) -> dict:
+             approval: dict | None, wanted: projection.Request | None = None) -> dict:
         tool = self.ap.tools[tool_id]
         limit = int(tool.get("max_result_bytes") or DEFAULT_MAX_RESULT_BYTES)
         name = f"{tool_id}.{operation}"
         t = self.clock()
         outcome = "ok"
+        stats: dict = {}
         try:
             result = self.executor.call(tool, operation, args)
+            # Projection first, then redaction and the size limit on what remains.
+            result, note, stats = projection.narrow(result, wanted or projection.Request())
             result = redact(result, tool, operation, redact_classes)
             body: dict = {"status": "ok", "tool": name, "data": result}
+            if note:
+                body["projection"] = note
             text = json.dumps(body, default=str)
             if len(text.encode()) > limit:
                 outcome = "truncated"
@@ -324,7 +339,7 @@ class Gateway:
             outcome, "unknown"))
         try:
             self._step(kind="tool", ts_start=t, tool_id=tool_id, operation=operation,
-                       outcome=outcome)
+                       outcome=outcome, **stats)
         except OSError as exc:
             print(f"keelspec gateway: cannot write the session record: {exc}",
                   file=sys.stderr)

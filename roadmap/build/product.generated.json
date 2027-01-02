@@ -332,7 +332,7 @@
         "A TOOL- operation with `projection: false` does not offer `_fields`, for results that must be read whole (a document, a signed payload).",
         "The run record stores the number of fields requested and the result's size before and after projection. It stores no field paths or values (I-8)."
       ],
-      "body": "**Why.** Uber's gateway lets the model list the paths it wants, GraphQL-style, and trims\nthe response to them. Its reason was context size. KeelSpec has a second one: a field\nthe agent never asked for is a field it cannot leak. Projection narrows what reaches the\nmodel before redaction decides what is hidden.\n\n**Why after the tool, not instead of it.** The tool server returns its normal response\nand the gateway trims it. No tool changes, and a projection bug can only return less\ndata, never more: redaction and the size limit still run on what remains.\n\n**What it does not do.** It is not a query language: no filters, no renaming, no joins.\nIt does not let a caller ask a tool for fields the tool would not return.\n\n**Open question.** Should a TOOL- operation be able to declare a default projection, so\nan agent that never asks still gets a small result?",
+      "body": "**Why.** Uber's gateway lets the model list the paths it wants, GraphQL-style, and trims\nthe response to them. Its reason was context size. KeelSpec has a second one: a field\nthe agent never asked for is a field it cannot leak. Projection narrows what reaches the\nmodel before redaction decides what is hidden.\n\n**Why after the tool, not instead of it.** The tool server returns its normal response\nand the gateway trims it. No tool changes, and a projection bug can only return less\ndata, never more: redaction and the size limit still run on what remains.\n\n**What it does not do.** It is not a query language: no filters, no renaming, no joins.\nIt does not let a caller ask a tool for fields the tool would not return.\n\n**Decided (2027-01-01).**\n\n- Paths use `.` and `[]`, and `*` matches every element or key. A list is also crossed\n  without `[]`, so `items.amount_minor` works too.\n- A `_fields` that is not a list of strings refuses the call before it is decided: the\n  caller asked for less, and running the call would return more than it asked for.\n- A `_fields` sent to an operation with `projection: false` is still taken out, so the\n  tool never sees an argument it did not declare, and the result notes it was ignored.\n- An operation whose own `input_schema` declares `_fields` keeps it as the tool's\n  argument, and is not offered projection.\n- A `projection` value that is not `true` or `false` is PAC-030.\n\n**Still open.** Should a TOOL- operation be able to declare a default projection, so\nan agent that never asks still gets a small result? Not in this release.",
       "customer_impact": "medium",
       "data": "financial",
       "id": "FEAT-response-projection",
@@ -344,7 +344,7 @@
       "reversible": true,
       "rollback": null,
       "runbook": null,
-      "status": "idea",
+      "status": "shipped",
       "title": "Response projection: callers ask for the fields they need, and get nothing else"
     },
     {

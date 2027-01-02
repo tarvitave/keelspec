@@ -263,6 +263,11 @@ def validate(bundle: dict, config: Config, report: Report,
                 report.add("PAC-030", f"operation '{op['name']}' side_effects '{se}' "
                            f"not in {list(SIDE_EFFECTS)}", tool["_file"],
                            field="operations", value=str(se))
+            proj = op.get("projection")
+            if proj is not None and not isinstance(proj, bool):
+                report.add("PAC-030", f"operation '{op['name']}' projection '{proj}' "
+                           "not in [true, false]", tool["_file"],
+                           field="operations", value=str(proj))
             for problem in summary_problems(tool, op):
                 report.add("PAC-093", f"{tool['id']}.{op['name']}: {problem}", tool["_file"],
                            field="operations", value=str(op["name"]))

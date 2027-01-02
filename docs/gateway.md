@@ -44,6 +44,36 @@ beats redact beats allow, and a call no policy permits is denied. Every result h
 Anything but `ok` comes back as an MCP error result, so a framework that only looks
 at `isError` still sees that nothing ran.
 
+## Asking for fewer fields
+
+Every operation is offered with an optional `_fields` argument: the result fields
+the caller needs, as dotted paths. The result keeps those and drops the rest.
+
+```json
+{"pet_id": "P-102", "_fields": ["name", "fee_minor"]}
+```
+
+- `items[].amount_minor` and `items.*.amount_minor` reach into every element of a
+  list, and so does `items.amount_minor`. `*` also matches every key of a mapping.
+- `_fields` belongs to KeelSpec, not to the tool. It is taken out before the call is
+  decided, so the tool server never sees it, policies decide on the real arguments,
+  and an approval covers the same call with or without it.
+- Projection runs on the tool's result **before** redaction and `max_result_bytes`.
+  It can only remove data: a field you ask for is still masked if a redact policy
+  covers it.
+- The result's `projection` says how many paths were asked for and lists any that
+  matched nothing (`not_found`). A result that isn't JSON comes back whole, with a
+  note that `_fields` was ignored. A `_fields` that isn't a list of strings is
+  `refused`, and nothing runs.
+- Without `_fields`, the result is exactly what it was before.
+
+For a result that must be read whole, such as a document or a signed payload, set
+`projection: false` on the operation in its `TOOL-` file. It is then offered no
+`_fields`, and one sent anyway is dropped with a note. An operation whose own
+`input_schema` declares a `_fields` argument keeps it: that one belongs to the tool.
+
+`keelspec run` offers `_fields` to its model the same way, from the same code.
+
 ## Approvals
 
 A call that needs approval waits in `.keelspec/approvals/gateway-<agent>.json`, where
@@ -122,7 +152,9 @@ would see nothing about the call.
 Each gateway session writes a run record at `.keelspec/runs/gw-<time>-<id>/run.json`:
 each call's policy decision, its approval and its outcome. It holds no arguments or
 results (I-8). The record is written before a call runs, and a call that can't be
-recorded is refused.
+recorded is refused. A call that asked for fewer fields adds three numbers to its
+tool step: how many paths it asked for and the result's size in bytes before and
+after (`projection_fields`, `result_bytes`, `projected_bytes`), never the paths.
 
 ## Over HTTP
 
