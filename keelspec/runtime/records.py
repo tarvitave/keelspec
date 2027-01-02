@@ -40,6 +40,11 @@ class StepRecord:
     cost_usd: float | None = None
     outcome: str = "ok"                         # ok | error | denied | refused | timeout | truncated
     content_ref: str | None = None              # only when capture_content is on
+    # Response projection (FEAT-response-projection): how many fields were asked
+    # for and the result's size before and after. Never the paths or the values.
+    projection_fields: int | None = None
+    result_bytes: int | None = None
+    projected_bytes: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)

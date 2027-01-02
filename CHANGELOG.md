@@ -24,6 +24,18 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ## [Unreleased]
 
+### Added
+
+- **Response projection** (FEAT-response-projection). `keelspec gateway` and
+  `keelspec run` offer every operation an optional `_fields` argument, a list of dotted
+  paths such as `customer.id` or `items[].amount_minor`, and return only those fields.
+  `_fields` is removed before the call is decided, so the tool never sees it and an
+  approval matches the same call with or without it. Projection runs before redaction
+  and the size limit, so it can only return less. `projection: false` on an operation
+  turns it off. Run records gain `projection_fields`, `result_bytes` and
+  `projected_bytes` on tool steps: counts and sizes, never paths or values. See
+  [the gateway docs](docs/gateway.md#asking-for-fewer-fields).
+
 ## [1.10.0] - 2027-01-01
 
 ### Changed

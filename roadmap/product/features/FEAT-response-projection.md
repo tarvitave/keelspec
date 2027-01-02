@@ -1,7 +1,7 @@
 ---
 id: FEAT-response-projection
 title: "Response projection: callers ask for the fields they need, and get nothing else"
-status: idea
+status: shipped
 outcome: OUT-governed-agents-reach-production
 nfrs: [NFR-gateway-not-bypassable-by-claim]
 customer_impact: medium
@@ -29,5 +29,17 @@ data, never more: redaction and the size limit still run on what remains.
 **What it does not do.** It is not a query language: no filters, no renaming, no joins.
 It does not let a caller ask a tool for fields the tool would not return.
 
-**Open question.** Should a TOOL- operation be able to declare a default projection, so
-an agent that never asks still gets a small result?
+**Decided (2027-01-01).**
+
+- Paths use `.` and `[]`, and `*` matches every element or key. A list is also crossed
+  without `[]`, so `items.amount_minor` works too.
+- A `_fields` that is not a list of strings refuses the call before it is decided: the
+  caller asked for less, and running the call would return more than it asked for.
+- A `_fields` sent to an operation with `projection: false` is still taken out, so the
+  tool never sees an argument it did not declare, and the result notes it was ignored.
+- An operation whose own `input_schema` declares `_fields` keeps it as the tool's
+  argument, and is not offered projection.
+- A `projection` value that is not `true` or `false` is PAC-030.
+
+**Still open.** Should a TOOL- operation be able to declare a default projection, so
+an agent that never asks still gets a small result? Not in this release.
