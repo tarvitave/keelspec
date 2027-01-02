@@ -66,6 +66,7 @@ delivery:
     - name: high
       min_score: 5
       approvers: [product-owner, security]
+      mutation_waived: "no mutation tool yet"   # see "Slop signals" below (PAC-096)
     - name: light
       min_score: 0
       ai_approval: true
@@ -376,10 +377,11 @@ must list a `mutation` source in `require_evidence`, or say why not:
       mutation_waived: "no test suite for the scripts this tier covers yet"
 ```
 
-The run record shows the waiver and its reason. **In this release a highest tier with
-neither is a warning (PAC-096), and the run record shows mutation evidence as
-`missing` without blocking. From the next release it is an error, and missing
-mutation evidence fails the tier.**
+The run record shows the waiver and its reason. **A highest tier with neither is an
+error (PAC-096)**: `keelspec validate` fails, and `orchestrate` and `line` refuse to
+run a feature at that tier until the config is fixed. (In 1.9 this was a warning.) A
+tier that requires a mutation source whose report is missing or below its threshold
+fails through required evidence, as any other source does.
 
 **Trends.** `keelspec runs` reports, over the last 30 days of runs (`--days`):
 duplicated blocks added per change, the share of changed lines that are moved code (a

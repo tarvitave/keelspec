@@ -33,6 +33,7 @@ delivery:
   tiers:
     - name: high
       min_score: 5
+      mutation_waived: no mutation tool in this fixture
     - name: light
       min_score: 0
       ai_approval: true

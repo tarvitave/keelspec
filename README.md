@@ -243,6 +243,7 @@ delivery:
       min_score: 5
       approvers: [product-owner, engineering-owner, security]
       independent_critic: true   # a critic from another vendor than the builder
+      mutation_waived: "no mutation tool yet"   # or require a kind: mutation source (PAC-096)
     - name: standard
       min_score: 2
       approvers: [product-owner]
@@ -733,7 +734,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: tarvitave/keelspec@v1.9.1
+      - uses: tarvitave/keelspec@v1.10.0
         with:
           config: product.config.yaml     # optional (default)
           plugin: product_hooks.py         # optional project checks

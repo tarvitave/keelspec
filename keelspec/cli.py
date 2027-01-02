@@ -1115,6 +1115,16 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
                   f"builder's vendor ({builder_vendor}). Add --cross-provider with "
                   "OPENROUTER_API_KEY, or use a builder from another vendor.")
             return 2, None
+    # PAC-096: the highest tier needs mutation evidence or a reason it has none. A
+    # config problem no repair round can fix, so the line refuses before building.
+    from .slop import mutation_default
+    default = mutation_default(delivery, assessment.tier)
+    if default is not None and default["result"] == "missing" and not args.dry_run:
+        log(f"risk tier '{assessment.tier.name}' is the highest and requires mutation "
+            "evidence (PAC-096). Declare a source with kind: mutation in delivery.evidence "
+            "and list it in the tier's require_evidence, or set mutation_waived to the "
+            "reason. Run keelspec validate to see it.")
+        return 2, None
     if args.no_clean:
         options["clean"] = False
     if args.max_repair is not None:
@@ -1189,13 +1199,9 @@ def _orchestrate(args, config, registry, feature: str, *, log=None,
         report.context = gathered.manifest()
     if line_evidence is not None:
         report.evidence = line_evidence.to_list()
-    from .slop import mutation_default, summary_text
-    default = mutation_default(delivery, assessment.tier) if not args.dry_run else None
-    if default is not None:
+    from .slop import summary_text
+    if default is not None and not args.dry_run:      # a waiver, with its reason
         report.evidence = [*report.evidence, default]
-        if default["result"] == "missing":
-            report.notes.append("mutation evidence: missing at the highest risk tier "
-                                "(PAC-096). Not blocking in this release; it will be.")
     if line_slop is not None and line_slop.record:
         report.slop = line_slop.record
         if line_slop.record.get("warned"):

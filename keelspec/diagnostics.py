@@ -85,7 +85,7 @@ CODES: dict[str, str] = {
     "PAC-095": ("slop signal config is malformed: an unknown signal in limits, block or "
                 "ignore, a waiver with no reason, or an invalid min_lines or limit"),
     "PAC-096": ("the highest risk tier requires no mutation evidence and does not waive it "
-                "(warning; an error from the next release)"),
+                "(an error from 1.10.0; a warning in 1.9)"),
     # 097: a tool with nothing to run (FEAT-tool-import)
     "PAC-097": ("a tool's server is a placeholder (todo) or names no command (stdio) or url "
                 "(http); an error once an agent uses the tool, a warning before"),

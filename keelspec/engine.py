@@ -161,11 +161,10 @@ def validate(config: Config, root: str | pathlib.Path = ".", registry=None) -> R
     from .gate_evidence import config_problems
     for code, message, cfg_field in config_problems(config.delivery):
         report.add(code, message, "product.config.yaml", field=cfg_field)
-    # slop signals and the highest tier's mutation default (PAC-095, PAC-096 warns).
+    # slop signals and the highest tier's mutation default (PAC-095, PAC-096).
     from .slop import config_problems as slop_problems
     for code, message, cfg_field in slop_problems(config.delivery):
-        report.add(code, message, "product.config.yaml",
-                   "warning" if code == "PAC-096" else "error", field=cfg_field)
+        report.add(code, message, "product.config.yaml", field=cfg_field)
     # id sets per type, for reference resolution.
     ids_by_type = {name: {r["id"] for r in recs if r["id"]} for name, recs in bundle.items()}
 
