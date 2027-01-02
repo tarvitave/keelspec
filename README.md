@@ -495,6 +495,7 @@ keelspec validate                                   # PAC-070..077 among the che
 keelspec policy explain AGENT-payment-exceptions TOOL-case-management release_funds '{}'
 keelspec simulate                                   # nine scenarios, offline, no API key
 keelspec tools check                                # each MCP server matches its artifact
+keelspec tools import TOOL-x --mcp -- python -m srv # draft a TOOL- file (or --openapi FILE)
 pip install 'keelspec[runtime]'
 keelspec run AGENT-payment-exceptions "Case 88121: pacs.002 RJCT AC04 on E2E-77F"
 keelspec approvals approve <run> <step> --by <name> && keelspec run --resume <run>

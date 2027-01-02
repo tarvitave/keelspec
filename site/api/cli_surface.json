@@ -164,11 +164,16 @@
     },
     "tools": {
       "flags": [
+        "--check",
         "--force",
         "--json",
-        "--out"
+        "--mcp",
+        "--openapi",
+        "--out",
+        "--title",
+        "--url"
       ],
-      "help": "check MCP servers against their TOOL- artifacts, or scaffold a server"
+      "help": "check MCP servers against their TOOL- artifacts, scaffold a server, or import a draft TOOL- file"
     },
     "ui": {
       "flags": [

@@ -26,6 +26,21 @@ A pack never ships a code outside its block, so two packs can never collide.
 
 ### Added
 
+- **`keelspec tools import TOOL-x`: a draft `TOOL-` file from what already exists.**
+  From a running MCP server (`--mcp -- CMD ARGS`, or `--url URL`) or a local OpenAPI 3
+  file (`--openapi FILE`, local `$ref`s only, nothing fetched). Only operations the
+  source marks read-only become `read`; everything else is `write`, and nothing is
+  ever `money`. No policy is written, so every imported operation is denied until a
+  reviewed change permits one. Properties whose names suggest personal data are listed
+  for a person to tag. No model is called, and the same source gives the same file.
+  It never overwrites a file; `--check` lists what changed at the source since the
+  import, from digests recorded in the file's new optional `imported` field, and exits
+  1 if anything did. See `docs/integrations.md`. (FEAT-tool-import)
+- **PAC-097: a tool with nothing to run.** A `TOOL-` whose `server` is a placeholder
+  (`todo`, which an OpenAPI import writes) or names no `command` (stdio) or `url`
+  (http). An error once an agent uses the tool, a warning before, so a draft can be
+  merged for review but never run.
+
 - **Editor plugins.** A VS Code extension (`editors/vscode/`, 1.0.0, for VS Code and,
   through Open VSX, Cursor, Windsurf and VSCodium) and a JetBrains plugin
   (`editors/jetbrains/`, 1.0.0, for IntelliJ IDEA, PyCharm and the other JetBrains IDEs

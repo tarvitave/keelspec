@@ -274,7 +274,8 @@ To start your own repository:
 ```
 pipx run copier copy --trust gh:tarvitave/keelspec my-process
 # then add to product.config.yaml:   presets: [agents, workflows]
-# write product/tools/TOOL-orders.md, then:
+# write product/tools/TOOL-orders.md, or draft it from a server you already have:
+#   keelspec tools import TOOL-orders --mcp -- python -m orders_server
 keelspec tools scaffold TOOL-orders         # a starter MCP server for that file
 keelspec validate && keelspec simulate
 ```

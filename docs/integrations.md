@@ -15,6 +15,44 @@
   agent built in any framework and its tool servers, and decides every call by the
   agent's policies. See [the policy gateway](gateway.md).
 
+## Drafting a `TOOL-` file from what exists
+
+Writing a `TOOL-` file by hand is slow when the server or the API already exists.
+`keelspec tools import` writes a draft for a person to finish:
+
+```bash
+keelspec tools import TOOL-orders --mcp -- python -m orders_server   # a stdio server
+keelspec tools import TOOL-orders --url https://orders.internal/mcp  # over HTTP
+keelspec tools import TOOL-disputes --openapi api/disputes.yaml      # an OpenAPI 3 file
+```
+
+Put flags before `--`: everything after it is the server's command.
+
+The draft is unfinished on purpose:
+
+- Only operations the source marks read-only (an MCP `readOnlyHint`, or an OpenAPI
+  `GET`, `HEAD` or `OPTIONS`) get `side_effects: read`. Everything else is `write`, and
+  nothing is ever `money`. Mark it yourself.
+- No policy is written. With no matching policy every call is denied, so the tool can
+  be reviewed in the repository while no agent can use it.
+- Properties whose names suggest personal data (name, email, phone, address, account,
+  card) are listed in a comment at the top, for you to tag under `fields`.
+- `data_classes` is `[internal]` until you set it.
+- Descriptions are copied from the source. No model is called, and the same source
+  always gives the same file.
+
+An OpenAPI file describes the operations but not the MCP server that will serve them,
+so its draft has `server: {todo: ...}`. PAC-097 flags that: a warning while no agent
+uses the tool, an error once one does, so a draft can be merged for review but never
+run. KeelSpec does not translate MCP calls into HTTP; something still has to serve
+them as MCP.
+
+The import never overwrites a file. Later, `--check` compares the source with the
+digests the import recorded (the `imported` block, which you leave as it is) and lists
+operations added, removed or changed at the source. It exits 1 if anything changed,
+so it can run in CI. Your own edits to descriptions or side effects do not count as
+changes.
+
 ## Workday, Jira, Salesforce and other systems
 
 Connect them through MCP servers rather than KeelSpec plugins. Use the vendor's own
